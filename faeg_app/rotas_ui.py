@@ -70,9 +70,9 @@ def painel_rota(campo):
     rotulo = rotas.ROTULO[campo]
     rev = e["revisao"]
 
-    def botao(coluna, texto, acao):
+    def botao(coluna, texto, acao, ajuda=None):
         coluna.button(texto, key=f"{campo}_{acao}_{rev}", on_click=_solicitar,
-                      args=(campo, rev, acao))
+                      args=(campo, rev, acao), help=ajuda)
 
     if not e["id"] and not e["texto"] and e["modo"] == "livre":
         return
@@ -83,9 +83,10 @@ def painel_rota(campo):
             st.text(f"{rotulo} · {e['texto']} (manual)")
         return
     if e["modo"] == "automatico":
-        st.text(f"{rotulo} · {e['texto']} (automático)")
-        st.caption("Para manter este mesmo texto nas próximas trocas, marque o campo como manual.")
-        botao(st, f"Manter {rotulo.lower()} como manual", "proteger")
+        with st.container(horizontal=True, vertical_alignment="center", key=f"resumo_rota_{campo}"):
+            st.text(f"{rotulo} · {e['texto']} (automático)", width="content")
+            botao(st, f"Manter {rotulo.lower()} como manual", "proteger",
+                  "Preserva o texto mesmo se você trocar o local.")
         return
     atual, sugerida = st.columns(2)
     atual.caption(f"{rotulo} · minha rota")

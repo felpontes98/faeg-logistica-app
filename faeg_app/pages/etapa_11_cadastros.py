@@ -40,7 +40,7 @@ def render(ctx, *, consultar_cep=None):
     st.markdown(
         """
             <div class="tab-header-wrap">
-                <div class="tab-title"><i class="fa-solid fa-address-book"></i> Cadastros Gerais (Base de Dados)</div>
+                <div class="tab-title"><i class="fa-solid fa-address-book"></i> Cadastros Gerais</div>
                 <span class="tab-step-pill">Etapa 11 de 11</span>
             </div>
             """,
@@ -51,11 +51,11 @@ def render(ctx, *, consultar_cep=None):
 
     tab_mot, tab_vei, tab_cli, tab_loc, tab_forn = st.tabs(
         [
-            "🧑‍✈️ Motoristas",
-            "🚛 Veículos",
-            "🏢 Clientes",
-            "📍 Locais / Bases",
-            "⛽ Fornecedores / Postos",
+            "Motoristas",
+            "Veículos",
+            "Clientes",
+            "Locais / Bases",
+            "Fornecedores / Postos",
         ]
     )
 
@@ -66,8 +66,8 @@ def render(ctx, *, consultar_cep=None):
         with st.container(border=True):
             st.markdown('<div class="card-faeg-azul"></div>', unsafe_allow_html=True)
             st.markdown(
-                "<div style='font-size:0.85rem;font-weight:800;color:#0D263C;text-transform:uppercase;margin-bottom:0.8rem;'>"
-                "<i class='fa-solid fa-id-card' style='color:#F34D25;margin-right:0.4rem;'></i> Cadastro de Motoristas</div>",
+                "<div class='cadastro-titulo'>"
+                "<i class='fa-solid fa-id-card'></i> Cadastro de Motoristas</div>",
                 unsafe_allow_html=True,
             )
 
@@ -76,7 +76,7 @@ def render(ctx, *, consultar_cep=None):
 
             if mot_edit_obj:
                 st.markdown(
-                    f"<div class='edit-banner-pill'>✏️ Editando Motorista: {escape(str(mot_edit_obj['nome_completo']))}</div>",
+                    f"<div class='edit-banner-pill'>Editando Motorista: {escape(str(mot_edit_obj['nome_completo']))}</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -183,45 +183,45 @@ def render(ctx, *, consultar_cep=None):
                     st.rerun()
 
             if motoristas_db:
-                with st.expander(f"📋 Gerenciar Motoristas ({len(motoristas_db)})", expanded=True):
+                with st.expander(f"Gerenciar Motoristas ({len(motoristas_db)})", expanded=True):
                     for m in motoristas_db:
                         mid = m["id_motorista"]
-                        lm1, lm2, lm3 = st.columns([5.8, 0.7, 0.7])
+                        lm1, lm2, lm3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         lm1.markdown(
                             f"**{escape(str(m['nome_completo']))}** <span style='color:#64748B;font-size:0.78rem;'>| CNH: {escape(str(m['cnh_numero']))} ({escape(str(m['cnh_categoria']))}) | {escape(str(m.get('vinculo') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
-                        if lm2.button("✏️", key=f"ed_m_{mid}", help="Editar"):
+                        if lm2.button("Editar", key=f"ed_m_{mid}", width="stretch"):
                             st.session_state["confirm_ed_mot"] = mid
                             st.session_state["confirm_dl_mot"] = None
                             st.rerun()
-                        if lm3.button("🗑️", key=f"dl_m_{mid}", help="Excluir"):
+                        if lm3.button("Excluir", key=f"dl_m_{mid}", width="stretch"):
                             st.session_state["confirm_dl_mot"] = mid
                             st.session_state["confirm_ed_mot"] = None
                             st.rerun()
 
                         if st.session_state.get("confirm_ed_mot") == mid:
                             st.markdown(
-                                f"<div class='confirm-box-edit'>⚠️ Confirmar edição de <strong>{escape(str(m['nome_completo']))}</strong>?</div>",
+                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(m['nome_completo']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_m_{mid}", width="stretch"):
+                            if b_ok.button("Confirmar edição", key=f"ok_ed_m_{mid}", width="stretch"):
                                 st.session_state["versao_edicao_mot"] = st.session_state.get("versao_edicao_mot", 0) + 1
                                 st.session_state["edit_mot_id"] = mid
                                 st.session_state["confirm_ed_mot"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_m_{mid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_ed_m_{mid}", width="stretch"):
                                 st.session_state["confirm_ed_mot"] = None
                                 st.rerun()
 
                         if st.session_state.get("confirm_dl_mot") == mid:
                             st.markdown(
-                                f"<div class='confirm-box-del'>🚨 Excluir permanentemente <strong>{escape(str(m['nome_completo']))}</strong>?</div>",
+                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(m['nome_completo']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_m_{mid}", width="stretch"):
+                            if b_ok.button("Confirmar exclusão", key=f"ok_dl_m_{mid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Motorista).filter_by(id_motorista=mid).first()
@@ -234,7 +234,7 @@ def render(ctx, *, consultar_cep=None):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: motorista já possui viagens vinculadas.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_m_{mid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_dl_m_{mid}", width="stretch"):
                                 st.session_state["confirm_dl_mot"] = None
                                 st.rerun()
 
@@ -245,8 +245,8 @@ def render(ctx, *, consultar_cep=None):
         with st.container(border=True):
             st.markdown('<div class="card-faeg-laranja"></div>', unsafe_allow_html=True)
             st.markdown(
-                "<div style='font-size:0.85rem;font-weight:800;color:#0D263C;text-transform:uppercase;margin-bottom:0.8rem;'>"
-                "<i class='fa-solid fa-truck-front' style='color:#F34D25;margin-right:0.4rem;'></i> Cadastro de Veículos (Frota)</div>",
+                "<div class='cadastro-titulo'>"
+                "<i class='fa-solid fa-truck-front'></i> Cadastro de Veículos (Frota)</div>",
                 unsafe_allow_html=True,
             )
 
@@ -255,7 +255,7 @@ def render(ctx, *, consultar_cep=None):
 
             if vei_edit_obj:
                 st.markdown(
-                    f"<div class='edit-banner-pill'>✏️ Editando Veículo: {escape(str(vei_edit_obj['descricao_marca']))} ({escape(str(vei_edit_obj['placa']))})</div>",
+                    f"<div class='edit-banner-pill'>Editando Veículo: {escape(str(vei_edit_obj['descricao_marca']))} ({escape(str(vei_edit_obj['placa']))})</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -364,44 +364,44 @@ def render(ctx, *, consultar_cep=None):
                     st.rerun()
 
             if veiculos_db:
-                with st.expander(f"📋 Gerenciar Veículos ({len(veiculos_db)})", expanded=True):
+                with st.expander(f"Gerenciar Veículos ({len(veiculos_db)})", expanded=True):
                     for v in veiculos_db:
                         vid = v["id_veiculo"]
-                        lv1, lv2, lv3 = st.columns([5.8, 0.7, 0.7])
+                        lv1, lv2, lv3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         lv1.markdown(
                             f"**{escape(str(v['descricao_marca']))}** <span style='color:#64748B;font-size:0.78rem;'>| Placa: {escape(str(v['placa']))} | {escape(str(v.get('tipo_veiculo') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
-                        if lv2.button("✏️", key=f"ed_v_{vid}", help="Editar"):
+                        if lv2.button("Editar", key=f"ed_v_{vid}", width="stretch"):
                             st.session_state["confirm_ed_vei"] = vid
                             st.session_state["confirm_dl_vei"] = None
                             st.rerun()
-                        if lv3.button("🗑️", key=f"dl_v_{vid}", help="Excluir"):
+                        if lv3.button("Excluir", key=f"dl_v_{vid}", width="stretch"):
                             st.session_state["confirm_dl_vei"] = vid
                             st.session_state["confirm_ed_vei"] = None
                             st.rerun()
 
                         if st.session_state.get("confirm_ed_vei") == vid:
                             st.markdown(
-                                f"<div class='confirm-box-edit'>⚠️ Confirmar edição de <strong>{escape(str(v['descricao_marca']))} ({escape(str(v['placa']))})</strong>?</div>",
+                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(v['descricao_marca']))} ({escape(str(v['placa']))})</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_v_{vid}", width="stretch"):
+                            if b_ok.button("Confirmar edição", key=f"ok_ed_v_{vid}", width="stretch"):
                                 st.session_state["edit_vei_id"] = vid
                                 st.session_state["confirm_ed_vei"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_v_{vid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_ed_v_{vid}", width="stretch"):
                                 st.session_state["confirm_ed_vei"] = None
                                 st.rerun()
 
                         if st.session_state.get("confirm_dl_vei") == vid:
                             st.markdown(
-                                f"<div class='confirm-box-del'>🚨 Excluir permanentemente <strong>{escape(str(v['descricao_marca']))} ({escape(str(v['placa']))})</strong>?</div>",
+                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(v['descricao_marca']))} ({escape(str(v['placa']))})</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_v_{vid}", width="stretch"):
+                            if b_ok.button("Confirmar exclusão", key=f"ok_dl_v_{vid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Veiculo).filter_by(id_veiculo=vid).first()
@@ -414,7 +414,7 @@ def render(ctx, *, consultar_cep=None):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: veículo já possui viagens vinculadas.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_v_{vid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_dl_v_{vid}", width="stretch"):
                                 st.session_state["confirm_dl_vei"] = None
                                 st.rerun()
 
@@ -428,8 +428,8 @@ def render(ctx, *, consultar_cep=None):
         with st.container(border=True):
             st.markdown('<div class="card-faeg-expansao"></div>', unsafe_allow_html=True)
             st.markdown(
-                "<div style='font-size:0.85rem;font-weight:800;color:#0D263C;text-transform:uppercase;margin-bottom:0.8rem;'>"
-                "<i class='fa-solid fa-building' style='color:#F34D25;margin-right:0.4rem;'></i> Cadastro de Clientes Contratantes</div>",
+                "<div class='cadastro-titulo'>"
+                "<i class='fa-solid fa-building'></i> Cadastro de Clientes Contratantes</div>",
                 unsafe_allow_html=True,
             )
 
@@ -438,7 +438,7 @@ def render(ctx, *, consultar_cep=None):
 
             if cli_edit_obj:
                 st.markdown(
-                    f"<div class='edit-banner-pill'>✏️ Editando Cliente: {escape(str(cli_edit_obj['razao_social']))}</div>",
+                    f"<div class='edit-banner-pill'>Editando Cliente: {escape(str(cli_edit_obj['razao_social']))}</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -563,46 +563,46 @@ def render(ctx, *, consultar_cep=None):
                     st.rerun()
 
             if clientes_db:
-                with st.expander(f"📋 Gerenciar Clientes ({len(clientes_db)})", expanded=True):
+                with st.expander(f"Gerenciar Clientes ({len(clientes_db)})", expanded=True):
                     for c in clientes_db:
                         cid = c["id_cliente"]
-                        lc1, lc2, lc3 = st.columns([5.8, 0.7, 0.7])
+                        lc1, lc2, lc3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         ft_txt = f" ({c['nome_fantasia']})" if c.get("nome_fantasia") else ""
                         cid_txt = f" — {c['cidade']}/{c['uf']}" if (c.get("cidade") or c.get("uf")) else ""
                         lc1.markdown(
                             f"**{escape(str(c['razao_social']))}**{escape(str(ft_txt))} <span style='color:#64748B;font-size:0.78rem;'>| Doc: {escape(str(c['cnpj_cpf']))}{escape(str(cid_txt))}</span>",
                             unsafe_allow_html=True,
                         )
-                        if lc2.button("✏️", key=f"ed_c_{cid}", help="Editar"):
+                        if lc2.button("Editar", key=f"ed_c_{cid}", width="stretch"):
                             st.session_state["confirm_ed_cli"] = cid
                             st.session_state["confirm_dl_cli"] = None
                             st.rerun()
-                        if lc3.button("🗑️", key=f"dl_c_{cid}", help="Excluir"):
+                        if lc3.button("Excluir", key=f"dl_c_{cid}", width="stretch"):
                             st.session_state["confirm_dl_cli"] = cid
                             st.session_state["confirm_ed_cli"] = None
                             st.rerun()
 
                         if st.session_state.get("confirm_ed_cli") == cid:
                             st.markdown(
-                                f"<div class='confirm-box-edit'>⚠️ Confirmar edição de <strong>{escape(str(c['razao_social']))}</strong>?</div>",
+                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(c['razao_social']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_c_{cid}", width="stretch"):
+                            if b_ok.button("Confirmar edição", key=f"ok_ed_c_{cid}", width="stretch"):
                                 st.session_state["edit_cli_id"] = cid
                                 st.session_state["confirm_ed_cli"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_c_{cid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_ed_c_{cid}", width="stretch"):
                                 st.session_state["confirm_ed_cli"] = None
                                 st.rerun()
 
                         if st.session_state.get("confirm_dl_cli") == cid:
                             st.markdown(
-                                f"<div class='confirm-box-del'>🚨 Excluir permanentemente <strong>{escape(str(c['razao_social']))}</strong>?</div>",
+                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(c['razao_social']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_c_{cid}", width="stretch"):
+                            if b_ok.button("Confirmar exclusão", key=f"ok_dl_c_{cid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Cliente).filter_by(id_cliente=cid).first()
@@ -615,7 +615,7 @@ def render(ctx, *, consultar_cep=None):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: cliente já possui viagens ou locais vinculados.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_c_{cid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_dl_c_{cid}", width="stretch"):
                                 st.session_state["confirm_dl_cli"] = None
                                 st.rerun()
 
@@ -626,8 +626,8 @@ def render(ctx, *, consultar_cep=None):
         with st.container(border=True):
             st.markdown('<div class="card-faeg-azul"></div>', unsafe_allow_html=True)
             st.markdown(
-                "<div style='font-size:0.85rem;font-weight:800;color:#0D263C;text-transform:uppercase;margin-bottom:0.8rem;'>"
-                "<i class='fa-solid fa-map-location-dot' style='color:#F34D25;margin-right:0.4rem;'></i> Locais de Coleta e Entrega</div>",
+                "<div class='cadastro-titulo'>"
+                "<i class='fa-solid fa-map-location-dot'></i> Locais de Coleta e Entrega</div>",
                 unsafe_allow_html=True,
             )
 
@@ -636,7 +636,7 @@ def render(ctx, *, consultar_cep=None):
 
             if loc_edit_obj:
                 st.markdown(
-                    f"<div class='edit-banner-pill'>✏️ Editando Local: {escape(str(loc_edit_obj['nome_local']))}</div>",
+                    f"<div class='edit-banner-pill'>Editando Local: {escape(str(loc_edit_obj['nome_local']))}</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -769,10 +769,10 @@ def render(ctx, *, consultar_cep=None):
                     st.rerun()
 
             if locais_db:
-                with st.expander(f"📋 Gerenciar Locais ({len(locais_db)})", expanded=True):
+                with st.expander(f"Gerenciar Locais ({len(locais_db)})", expanded=True):
                     for l in locais_db:
                         lid = l["id_local"]
-                        ll_1, ll_2, ll_3 = st.columns([5.8, 0.7, 0.7])
+                        ll_1, ll_2, ll_3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         cid_l_txt = f" ({l['cidade']}/{l['uf']})" if (l.get("cidade") or l.get("uf")) else ""
                         cli_l = cli_map_cad.get(l.get("id_cliente"))
                         cli_tag = f" [Cli: {cli_l['razao_social']}]" if cli_l else ""
@@ -780,36 +780,36 @@ def render(ctx, *, consultar_cep=None):
                             f"**{escape(str(l['nome_local']))}**{escape(str(cid_l_txt))} <span style='color:#64748B;font-size:0.78rem;'>| {escape(str(l.get('restricao_horario') or 'Sem restrição'))}{escape(str(cli_tag))}</span>",
                             unsafe_allow_html=True,
                         )
-                        if ll_2.button("✏️", key=f"ed_l_{lid}", help="Editar"):
+                        if ll_2.button("Editar", key=f"ed_l_{lid}", width="stretch"):
                             st.session_state["confirm_ed_loc"] = lid
                             st.session_state["confirm_dl_loc"] = None
                             st.rerun()
-                        if ll_3.button("🗑️", key=f"dl_l_{lid}", help="Excluir"):
+                        if ll_3.button("Excluir", key=f"dl_l_{lid}", width="stretch"):
                             st.session_state["confirm_dl_loc"] = lid
                             st.session_state["confirm_ed_loc"] = None
                             st.rerun()
 
                         if st.session_state.get("confirm_ed_loc") == lid:
                             st.markdown(
-                                f"<div class='confirm-box-edit'>⚠️ Confirmar edição de <strong>{escape(str(l['nome_local']))}</strong>?</div>",
+                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(l['nome_local']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_l_{lid}", width="stretch"):
+                            if b_ok.button("Confirmar edição", key=f"ok_ed_l_{lid}", width="stretch"):
                                 st.session_state["edit_loc_id"] = lid
                                 st.session_state["confirm_ed_loc"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_l_{lid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_ed_l_{lid}", width="stretch"):
                                 st.session_state["confirm_ed_loc"] = None
                                 st.rerun()
 
                         if st.session_state.get("confirm_dl_loc") == lid:
                             st.markdown(
-                                f"<div class='confirm-box-del'>🚨 Excluir permanentemente <strong>{escape(str(l['nome_local']))}</strong>?</div>",
+                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(l['nome_local']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_l_{lid}", width="stretch"):
+                            if b_ok.button("Confirmar exclusão", key=f"ok_dl_l_{lid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Local).filter_by(id_local=lid).first()
@@ -822,7 +822,7 @@ def render(ctx, *, consultar_cep=None):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: local já está vinculado a viagens.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_l_{lid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_dl_l_{lid}", width="stretch"):
                                 st.session_state["confirm_dl_loc"] = None
                                 st.rerun()
 
@@ -833,8 +833,8 @@ def render(ctx, *, consultar_cep=None):
         with st.container(border=True):
             st.markdown('<div class="card-faeg-azul"></div>', unsafe_allow_html=True)
             st.markdown(
-                "<div style='font-size:0.85rem;font-weight:800;color:#0D263C;text-transform:uppercase;margin-bottom:0.8rem;'>"
-                "<i class='fa-solid fa-gas-pump' style='color:#F34D25;margin-right:0.4rem;'></i> Fornecedores e Postos</div>",
+                "<div class='cadastro-titulo'>"
+                "<i class='fa-solid fa-gas-pump'></i> Fornecedores e Postos</div>",
                 unsafe_allow_html=True,
             )
 
@@ -843,7 +843,7 @@ def render(ctx, *, consultar_cep=None):
 
             if forn_edit_obj:
                 st.markdown(
-                    f"<div class='edit-banner-pill'>✏️ Editando Fornecedor: {escape(str(forn_edit_obj['nome_fantasia']))}</div>",
+                    f"<div class='edit-banner-pill'>Editando Fornecedor: {escape(str(forn_edit_obj['nome_fantasia']))}</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -939,45 +939,45 @@ def render(ctx, *, consultar_cep=None):
                     st.rerun()
 
             if fornecedores_db:
-                with st.expander(f"📋 Gerenciar Fornecedores ({len(fornecedores_db)})", expanded=True):
+                with st.expander(f"Gerenciar Fornecedores ({len(fornecedores_db)})", expanded=True):
                     for f in fornecedores_db:
                         fid = f["id_fornecedor"]
-                        lf1, lf2, lf3 = st.columns([5.8, 0.7, 0.7])
+                        lf1, lf2, lf3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         rz_f_txt = f" ({f['razao_social']})" if f.get("razao_social") else ""
                         lf1.markdown(
                             f"**{escape(str(f['nome_fantasia']))}**{escape(str(rz_f_txt))} <span style='color:#64748B;font-size:0.78rem;'>| {escape(str(f.get('categoria_servico') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
-                        if lf2.button("✏️", key=f"ed_f_{fid}", help="Editar"):
+                        if lf2.button("Editar", key=f"ed_f_{fid}", width="stretch"):
                             st.session_state["confirm_ed_forn"] = fid
                             st.session_state["confirm_dl_forn"] = None
                             st.rerun()
-                        if lf3.button("🗑️", key=f"dl_f_{fid}", help="Excluir"):
+                        if lf3.button("Excluir", key=f"dl_f_{fid}", width="stretch"):
                             st.session_state["confirm_dl_forn"] = fid
                             st.session_state["confirm_ed_forn"] = None
                             st.rerun()
 
                         if st.session_state.get("confirm_ed_forn") == fid:
                             st.markdown(
-                                f"<div class='confirm-box-edit'>⚠️ Confirmar edição de <strong>{escape(str(f['nome_fantasia']))}</strong>?</div>",
+                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(f['nome_fantasia']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_f_{fid}", width="stretch"):
+                            if b_ok.button("Confirmar edição", key=f"ok_ed_f_{fid}", width="stretch"):
                                 st.session_state["edit_forn_id"] = fid
                                 st.session_state["confirm_ed_forn"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_f_{fid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_ed_f_{fid}", width="stretch"):
                                 st.session_state["confirm_ed_forn"] = None
                                 st.rerun()
 
                         if st.session_state.get("confirm_dl_forn") == fid:
                             st.markdown(
-                                f"<div class='confirm-box-del'>🚨 Excluir permanentemente <strong>{escape(str(f['nome_fantasia']))}</strong>?</div>",
+                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(f['nome_fantasia']))}</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_f_{fid}", width="stretch"):
+                            if b_ok.button("Confirmar exclusão", key=f"ok_dl_f_{fid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Fornecedor).filter_by(id_fornecedor=fid).first()
@@ -990,7 +990,7 @@ def render(ctx, *, consultar_cep=None):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: fornecedor já possui despesas vinculadas.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_f_{fid}", width="stretch"):
+                            if b_no.button("Cancelar", key=f"no_dl_f_{fid}", width="stretch"):
                                 st.session_state["confirm_dl_forn"] = None
                                 st.rerun()
 

@@ -73,7 +73,6 @@ def render(ctx):
             if registros:
                 resumo_saidas_atual = resumo_saidas(registros)
     modo_saidas = resumo_saidas_atual is not None
-    st.markdown('<div class="sec-subtitle">Situação da operação</div>', unsafe_allow_html=True)
     status_atual = get_campo("status_viagem", "Planejada")
     st.selectbox(
         "SITUAÇÃO DA OPERAÇÃO",
@@ -260,16 +259,16 @@ def render(ctx):
             <div class="dre-box">
                 <div class="dre-header">{titulo_resultado_frete} (FAEG)</div>
                 <div class="dre-row">
-                    <span style="color:#ABCEE1;">Receita Prevista (Frete Negociado)</span>
-                    <span style="font-weight:800; font-size:1.15rem;">{fmt_brl(receita_dre)}</span>
+                    <span>Receita Prevista (Frete Negociado)</span>
+                    <span>{fmt_brl(receita_dre)}</span>
                 </div>
                 <div class="dre-row">
-                    <span style="color:#ABCEE1;">Custos Totais (Combustível, Pedágios e Outras Despesas)</span>
-                    <span style="font-weight:800; font-size:1.15rem; color:#F34D25;">- {fmt_brl(custos_dre)}</span>
+                    <span>Custos Totais (Combustível, Pedágios e Outras Despesas)</span>
+                    <span class="dre-custo">- {fmt_brl(custos_dre)}</span>
                 </div>
                 <div class="dre-total-row">
-                    <span style="font-weight:800; text-transform:uppercase; letter-spacing:0.04em;">{titulo_resultado_frete}</span>
-                    <span style="font-weight:900; font-size:1.85rem; color:{cor_res};">{fmt_brl(resultado_dre)}</span>
+                    <span>{titulo_resultado_frete}</span>
+                    <span style="color:{cor_res};">{fmt_brl(resultado_dre)}</span>
                 </div>
             </div>
             """,

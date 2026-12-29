@@ -922,7 +922,7 @@ def _iniciar_nova_viagem():
 
 
 def render_navegacao_rodape(idx_atual, menu_itens):
-    st.markdown("<hr style='margin: 1.6rem 0 1rem 0; border-color: #E9E9E9;'>", unsafe_allow_html=True)
+    st.markdown('<div class="navegacao-linha"></div>', unsafe_allow_html=True)
     n1, _, n3 = st.columns([1.2, 3, 1.2])
     if idx_atual > 0:
         n1.button(

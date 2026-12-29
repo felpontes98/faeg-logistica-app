@@ -76,7 +76,7 @@ def retomar_rascunho(id_rascunho):
 def controles_rascunho(viagem_id):
     if viagem_id:
         return
-    if st.button("💾 Salvar rascunho / continuar depois", width="stretch"):
+    if st.button("Salvar rascunho", width="stretch", help="Guarde o preenchimento para continuar depois."):
         salvar_rascunho_ativo()
     with SessionLocal() as db:
         lista = db.query(RascunhoViagem).order_by(RascunhoViagem.atualizado_em.desc()).limit(40).all()

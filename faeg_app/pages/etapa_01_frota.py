@@ -31,7 +31,7 @@ def render(ctx):
     )
 
     # Prévia de leitura sem gravação. A importação depende da correção dos ciclos.
-    with st.expander("📥 Conferir Planilha de Controle de Fretes (.xlsx)", expanded=False):
+    with st.expander("Conferir planilha de fretes (.xlsx)", expanded=False):
         st.caption(
             "Selecione a planilha FAEG para conferir fretes, ciclos e linhas de fechamento. "
             "Esta análise não altera o banco de dados."
@@ -68,7 +68,7 @@ def render(ctx):
                 if analise.get("preview_df") is not None and not analise["preview_df"].empty:
                     st.dataframe(analise["preview_df"], width="stretch", hide_index=True)
 
-                with st.expander("🔎 Conferência dos fechamentos e possíveis divergências", expanded=True):
+                with st.expander("Conferência dos fechamentos e possíveis divergências", expanded=True):
                     st.caption(
                         f"Fechamentos associados a fretes: {resumo_pl['fechamentos_de_fretes']} | "
                         f"Possíveis totais gerais: {resumo_pl['possiveis_resumos_gerais']} | "
@@ -100,10 +100,10 @@ def render(ctx):
     c_id, c_tipo_vg, c_ciclo, c_data = st.columns([1.2, 1.3, 1.8, 1.2])
     with c_id:
         st.text_input(
-            "CÓDIGO INTERNO (AUTOMÁTICO)",
+            "CÓDIGO INTERNO",
             value=get_campo("id_viagem_label", prox_cod_sidebar),
             placeholder=f"Ex.: {prox_cod_sidebar}",
-            help="Identificador interno. O código definitivo é reservado ao salvar o frete.",
+            help="Gerado automaticamente. O código definitivo é reservado ao salvar o frete.",
             disabled=True,
             key="w_id_viagem_label",
         )
@@ -129,7 +129,7 @@ def render(ctx):
         )
     with c_data:
         st.date_input(
-            "DATA OPERAÇÃO",
+            "DATA DA OPERAÇÃO",
             value=get_campo("data_op", date.today()),
             format="DD/MM/YYYY",
             key="w_data_op",

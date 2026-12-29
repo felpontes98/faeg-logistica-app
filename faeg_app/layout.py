@@ -35,7 +35,7 @@ def render_sidebar(ctx):
 
         prox_cod_sidebar = calcular_proximo_codigo_viagem(viagens_db)
         cod_ativo_sidebar = get_campo("id_viagem_label", prox_cod_sidebar)
-        tag_modo_sidebar = "Criando Nova Viagem" if viagem_sel_id == 0 else "Editando Viagem Salva"
+        tag_modo_sidebar = "Nova viagem" if viagem_sel_id == 0 else "Viagem em edição"
 
         st.markdown(
             f"""
@@ -49,16 +49,11 @@ def render_sidebar(ctx):
 
         if viagem_sel_id != 0:
             st.button(
-                "➕ Iniciar Nova Viagem",
+                "＋ Iniciar nova viagem",
                 type="secondary",
                 width="stretch",
                 on_click=_iniciar_nova_viagem,
             )
-
-        st.markdown(
-            "<hr style='margin: 0.7rem 0 0.6rem 0; border-color: rgba(171, 206, 225, 0.2);'>",
-            unsafe_allow_html=True,
-        )
 
         MENU_ITENS = [
             "1. Frota FAEG",
@@ -80,10 +75,7 @@ def render_sidebar(ctx):
             label_visibility="collapsed",
         )
 
-        st.markdown(
-            "<hr style='margin: 0.9rem 0 0.9rem 0; border-color: rgba(171, 206, 225, 0.2);'>",
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="sidebar-separator"></div>', unsafe_allow_html=True)
 
         from faeg_app.rascunhos_ui import controles_rascunho
         controles_rascunho(viagem_sel_id)
@@ -147,19 +139,19 @@ def render_top_context(ctx):
         f"""
     <div class="top-context-bar">
         <div class="ctx-item">
-            <span class="ctx-label">Código da Viagem</span>
+            <span class="ctx-label">Viagem</span>
             <span class="ctx-val">{escape(str(id_label_ctx))}</span>
         </div>
         <div class="ctx-item">
-            <span class="ctx-label">Cliente Contratante</span>
+            <span class="ctx-label">Contratante</span>
             <span class="ctx-val">{escape(str(cli_nome_ctx))}</span>
         </div>
         <div class="ctx-item">
-            <span class="ctx-label">Motorista Responsável</span>
+            <span class="ctx-label">Motorista</span>
             <span class="ctx-val">{escape(str(mot_nome_ctx))}</span>
         </div>
         <div class="ctx-item">
-            <span class="ctx-label">Trecho / Rota</span>
+            <span class="ctx-label">Rota</span>
             <span class="ctx-val">{escape(str(rota_ctx))}</span>
         </div>
         <div class="ctx-status-group">

@@ -29,7 +29,7 @@ def render(ctx):
     f1, f2, f3, f4 = st.columns([1.1, 1.3, 1.6, 1.6])
     with f1:
         st.text_input(
-            "ID FRETE (AUTOMÁTICO)",
+            "ID DO FRETE",
             value=get_campo("id_frete", "") or previsualizar_frete(get_campo("id_viagem_label", "")),
             help="Sequência global FV sem ano. No primeiro salvamento o código é reservado no banco; históricos permanecem iguais.",
             disabled=True,

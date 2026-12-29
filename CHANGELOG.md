@@ -2,6 +2,13 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## 2026-12-29 — Tipografia e acabamento da interface
+
+- Montserrat incorporada ao aplicativo. Rótulos, valores, títulos e textos de apoio mais compactos nas 11 etapas.
+- Menu com ícones por etapa, foco de teclado visível e indicação do frete e da etapa atual.
+- Campos alinhados, resumo da rota, botões de edição e exclusão identificados e indicadores financeiros ajustados para telas estreitas.
+- Mantidas as regras de preenchimento, confirmação e cálculo. Sem migração de dados.
+
 ## 2026-12-29 — Preenchimento e conferência de fretes
 
 - Contratante, coleta confirmada e filial de entrega independentes. Sugestões de rota e CEP respeitam a edição manual.

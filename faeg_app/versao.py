@@ -8,7 +8,8 @@ from pathlib import Path
 def identificacao():
     raiz = Path(__file__).resolve().parents[1]
     arquivos = [raiz / nome for nome in ("app.py", "requirements.txt", ".streamlit/config.toml",
-                                         "assets/faeg_styles.html", "assets/logo_faeg.png")]
+                                         "assets/faeg_styles.html", "assets/logo_faeg.png",
+                                         "assets/montserrat-latin.woff2")]
     for pasta in ("faeg_app", "views", "database"):
         arquivos.extend(sorted((raiz / pasta).rglob("*.py"), key=lambda p: p.as_posix()))
     codigo = sha256()
@@ -16,7 +17,7 @@ def identificacao():
         codigo.update(arquivo.relative_to(raiz).as_posix().encode("utf-8") + b"\0")
         if arquivo.is_file():
             dados = arquivo.read_bytes()
-            if arquivo.suffix != ".png":
+            if arquivo.suffix not in {".png", ".woff2"}:
                 dados = dados.replace(b"\r\n", b"\n")
             codigo.update(sha256(dados).digest())
     return "F03 · 2026.12.29 · " + codigo.hexdigest()[:12]

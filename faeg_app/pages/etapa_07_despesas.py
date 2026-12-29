@@ -173,7 +173,7 @@ def render(ctx):
             unsafe_allow_html=True,
         )
 
-    with st.expander("🧾 Histórico das despesas compartilhadas dos ciclos", expanded=False):
+    with st.expander("Histórico das despesas compartilhadas dos ciclos", expanded=False):
         st.caption(
             "Selecione o ciclo para consultar, editar ou cancelar uma despesa compartilhada."
         )
@@ -255,7 +255,7 @@ def render(ctx):
             else:
                 st.info("Nenhuma despesa compartilhada neste ciclo.")
 
-    with st.expander("🚐 Despesas do veículo — conferir, atribuir ou estornar", expanded=False):
+    with st.expander("Despesas do veículo — conferir, atribuir ou estornar", expanded=False):
         st.caption(
             "Edite o lançamento, atribua o custo a um frete ou ciclo, ou estorne a atribuição. "
             "A edição de uma despesa atribuída atualiza o valor no destino."
@@ -306,7 +306,7 @@ def render(ctx):
                 st.button("Editar despesa do veículo", key="editar_desp_veiculo", on_click=abrir_edicao,
                           args=("Veículo", item_veiculo, viagem_sel_id))
             if pendentes_ativos:
-                with st.expander("🔗 Atribuir despesa pendente a um frete ou ciclo", expanded=False):
+                with st.expander("Atribuir despesa pendente a um frete ou ciclo", expanded=False):
                     atribuir_id = st.selectbox(
                         "DESPESA DE ORIGEM *", options=list(pendentes_ativos),
                         format_func=lambda x: (
@@ -438,7 +438,7 @@ def render(ctx):
                                     st.rerun()
 
             if despesas_atribuidas:
-                with st.expander("↩️ Estornar atribuição e devolver a pendente", expanded=False):
+                with st.expander("Estornar atribuição e devolver a pendente", expanded=False):
                     estornar_id = st.selectbox(
                         "DESPESA ATRIBUÍDA *", options=list(despesas_atribuidas),
                         format_func=lambda x: (
@@ -487,7 +487,7 @@ def render(ctx):
         else:
             st.info("Nenhuma despesa provisória vinculada a veículos.")
 
-    with st.expander("⛽ Histórico de abastecimentos e consumo (somente consulta)", expanded=False):
+    with st.expander("Histórico de abastecimentos e consumo (somente consulta)", expanded=False):
         st.caption(
             "Não é necessário lançar combustível aqui. Cada abastecimento aparece quando "
             "a despesa de Diesel ou ARLA é registrada acima, com veículo e odômetro. "

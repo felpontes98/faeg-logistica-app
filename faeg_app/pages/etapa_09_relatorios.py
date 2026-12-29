@@ -67,10 +67,10 @@ def render(ctx):
 
     tab_rel_viagem, tab_rel_geral, tab_rel_ciclos, tab_rel_conferencia = st.tabs(
         [
-            "📄 Relatório da Viagem Ativa",
-            "📊 Painel Geral (BI Consolidado)",
-            "📚 Fechamento por Ciclo",
-            "🧾 Conferência Financeira Geral",
+            "Viagem ativa",
+            "Painel Geral",
+            "Fechamento por ciclo",
+            "Conferência financeira",
         ]
     )
 
@@ -175,7 +175,7 @@ def render(ctx):
         b_pdf, b_xls = st.columns(2)
         with b_pdf:
             st.download_button(
-                "📄 Baixar Relatório PDF (Viagem)",
+                "Baixar relatório da viagem (PDF)",
                 data=pdf_bytes,
                 file_name=f"Relatorio_{id_label_ctx}.pdf",
                 mime="application/pdf",
@@ -184,7 +184,7 @@ def render(ctx):
             )
         with b_xls:
             st.download_button(
-                "📥 Exportar Base Completa (.xlsx)",
+                "Exportar base completa (.xlsx)",
                 data=xlsx_bytes_completo,
                 file_name="Base_Completa_FAEG.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -436,7 +436,7 @@ def render(ctx):
             eb1, eb2 = st.columns(2)
             with eb1:
                 st.download_button(
-                    "📄 Baixar PDF com os filtros do painel",
+                    "Baixar PDF com os filtros do painel",
                     data=pdf_bi_bytes,
                     file_name=f"Relatorio_Consolidado_FAEG_{date.today().strftime('%Y%m%d')}.pdf",
                     mime="application/pdf",
@@ -445,7 +445,7 @@ def render(ctx):
                 )
             with eb2:
                 st.download_button(
-                    "📥 Exportar base completa sem filtros (.xlsx)",
+                    "Exportar base completa sem filtros (.xlsx)",
                     data=xlsx_bytes_completo,
                     file_name="Base_Completa_FAEG.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

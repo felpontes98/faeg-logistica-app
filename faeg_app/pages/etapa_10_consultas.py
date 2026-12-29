@@ -44,8 +44,8 @@ def render(ctx):
     f1, f2, f3, f4 = st.columns([2.6, 1.3, 1.3, 1.4])
     with f1:
         termo_busca = st.text_input(
-            "BUSCA GERAL (CÓDIGO, CLIENTE, MOTORISTA, ROTA, CICLO, NF-E)",
-            placeholder="Digite para filtrar instantaneamente...",
+            "BUSCA GERAL",
+            placeholder="Código, cliente, motorista, rota, ciclo ou NF-e",
             key="consulta_busca",
         )
     with f2:
@@ -151,7 +151,7 @@ def render(ctx):
         st.dataframe(df_cons, width="stretch", hide_index=True)
 
         st.markdown('<div class="sec-subtitle">Abrir Viagem para Visualizar ou Editar</div>', unsafe_allow_html=True)
-        ac1, ac2, ac3 = st.columns([2.6, 1.5, 1.5])
+        ac1, ac2, ac3 = st.columns([2.6, 1.3, 1.7], vertical_alignment="bottom")
         opcoes_abrir = {
             v["id_viagem"]: f"{v['codigo_viagem']} — {v['cliente']} ({v['rota']})" for v in filtradas
         }
@@ -163,16 +163,14 @@ def render(ctx):
                 key="sel_abrir_viagem_consulta",
             )
         with ac2:
-            st.markdown('<div style="padding-top:1.35rem;"></div>', unsafe_allow_html=True)
             st.button(
-                "✏️ Editar Viagem",
+                "Editar viagem",
                 key="btn_editar_viagem_consulta",
                 width="stretch",
                 on_click=_abrir_viagem_para_edicao,
                 args=(vg_escolhida_abrir, "1. Frota FAEG"),
             )
         with ac3:
-            st.markdown('<div style="padding-top:1.35rem;"></div>', unsafe_allow_html=True)
             xlsx_cons = gerar_excel_base_completa(
                 todas_viagens, desp_detalhadas, motoristas_db, veiculos_db, clientes_db, locais_db, fornecedores_db,
                 abastecimentos=carregar_todos_abastecimentos(),
@@ -184,7 +182,7 @@ def render(ctx):
                 alertas_despesas=carregar_alertas_despesas_cruzadas(),
             )
             st.download_button(
-                "📥 Exportar Base Completa (.xlsx)",
+                "Exportar base completa (.xlsx)",
                 data=xlsx_cons,
                 file_name="Base_Completa_FAEG.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
