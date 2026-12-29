@@ -101,6 +101,11 @@ def render_sidebar(ctx):
             if st.button("Descartar minha edição e reabrir o frete", key="recuperar_frete"):
                 st.session_state["loaded_viagem_id"] = None
                 st.rerun()
+        revisao = st.session_state.get("_rever_contrato")
+        if revisao and revisao[0][0] == viagem_sel_id:
+            st.caption(revisao[1])
+            if st.button("Conferi os valores e confirmo a alteração", key="confirmar_contrato"):
+                salvar_viagem_completa(viagem_sel_id, viagens_db, confirmacao=revisao[0])
         proposta = st.session_state.get("_rever_novo_frete")
         if not viagem_sel_id and proposta:
             codigos = ", ".join(codigo or str(i) for i, codigo in proposta[-1])
@@ -145,6 +150,9 @@ def render_top_context(ctx):
         )
 
     texto_principal_ctx = "Conferir legado" if get_campo("legado_pendente", False) else status_financeiro_ctx or "Sem recebimento"
+    if status_ctx == "Cancelada" or get_campo("_cancelada_salva", False):
+        from faeg_app.controle_financeiro import EM_REVISAO
+        texto_principal_ctx = EM_REVISAO
     classe_financeira_ctx = " ctx-badge--paid" if texto_principal_ctx == "Pagamento Quitado" else ""
     texto_operacional_ctx = f"Operação: {status_ctx}"
 

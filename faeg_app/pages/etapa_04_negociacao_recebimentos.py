@@ -4,12 +4,12 @@ from datetime import date
 
 import streamlit as st
 
-from faeg_app import formatacao as fmt
+from faeg_app import conjunto_ui, formatacao as fmt
 from database.connection import SessionLocal
 from database.models import RecebimentoFrete
 from faeg_app.recebimentos import (
     assinatura, centavos, chave_aceite, conflito_pagamento, excede, preparar_formulario,
-    registrar, sem_prova,
+    registrar, sem_prova, parcelas_pix, pix_sem_prova,
 )
 from faeg_app.gravacao import PENDENTE, Conflito, confirmar, escrita, proteger
 from faeg_app.core import (
@@ -75,6 +75,15 @@ def render(ctx):
             """,
         unsafe_allow_html=True,
     )
+
+    st.session_state.setdefault(prefixo + "modo", "Frete atual")
+    modo = st.segmented_control(
+        "Tipo de lançamento", ["Frete atual", "Receber vários fretes"],
+        key=prefixo + "modo", label_visibility="collapsed", width="stretch",
+    )
+    if modo == "Receber vários fretes":
+        conjunto_ui.painel(SessionLocal, prefixo)
+        return
 
     n1, n2, n3 = st.columns([1.8, 1.2, 1.2])
     with n1:
@@ -203,6 +212,7 @@ def render(ctx):
             st.warning(aviso[1])
         total_recebido_agora = sum(centavos(r["valor_recebido"]) for r in recebimentos_ativos) / 100
         valor_contratado_agora = to_float(get_campo("valor_negociado", 0.0))
+        cancelada = get_campo("status_viagem") == "Cancelada" or get_campo("_cancelada_salva", False)
         saldo_em_aberto_agora = round(max(0.0, valor_contratado_agora - total_recebido_agora), 2)
         excedente_agora = round(max(0.0, total_recebido_agora - valor_contratado_agora), 2)
 
@@ -210,11 +220,13 @@ def render(ctx):
             [
                 ("VALOR NEGOCIADO", fmt_brl(valor_contratado_agora)),
                 ("TOTAL RECEBIDO DE FATO", fmt_brl(total_recebido_agora)),
-                ("SALDO A RECEBER", fmt_brl(saldo_em_aberto_agora), "destaque"),
+                ("SALDO A RECEBER", "Em conferência" if cancelada else fmt_brl(saldo_em_aberto_agora), "destaque"),
             ],
             colunas=3,
         )
-        if excede(valor_contratado_agora, total_recebido_agora):
+        if cancelada:
+            st.warning("Viagem cancelada. Confira o acerto na etapa 8. Novos recebimentos estão bloqueados.")
+        elif total_recebido_agora > valor_contratado_agora:
             st.warning(f"Recebimentos excedem o valor negociado em {fmt_brl(excedente_agora)}. Confira os lançamentos ou a negociação.")
         st.caption("O valor negociado nesta tela pode ter alterações ainda não salvas; os recebimentos exibidos já estão registrados no banco.")
 
@@ -237,14 +249,41 @@ def render(ctx):
             with obs_col:
                 obs_receb = st.text_input("OBSERVAÇÃO", placeholder="Parcela recebida do cliente", max_chars=200, key=prefixo + "obs")
 
+            total_pix, anteriores, duvidas = None, (), ()
+            if forma_receb == "Pix":
+                total_pix = st.number_input(
+                    "TOTAL DO PIX DIVIDIDO (R$)", value=None, min_value=0.01, max_value=9999999999.99,
+                    step=1.0, format="%.2f", key=prefixo + "pix_total",
+                    placeholder="Deixe em branco se o Pix for só deste frete",
+                    help="Exemplo com dois fretes de R$ 70 e R$ 50 pagos juntos. Informe R$ 120 nos dois "
+                         "fretes, com o mesmo ID e data. Em Recebido, digite só a parte de cada um.")
+                pagamentos = carregar_todos_recebimentos() if ref_receb.strip() or valor_receb else ()
+                anteriores = parcelas_pix(pagamentos, ref_receb)
+                duvidas = pix_sem_prova(pagamentos, viagem_sel_id, ref_receb, data_receb, valor_receb)
+                if duvidas:
+                    fretes = ", ".join(f"#{v}" for _, v in duvidas)
+                    st.warning(f"Pix de mesmo valor e data nos fretes {fretes}. Falta um ID para comparar. "
+                               "Confira os comprovantes antes de continuar.")
             chave = chave_aceite(st.session_state, prefixo, valor_contratado_agora,
                                  total_recebido_agora, valor_receb, revisao, ref_receb,
-                                 data_receb, tipo_receb, forma_receb)
+                                 data_receb, tipo_receb, forma_receb, total_pix, anteriores, duvidas)
+            aceite_pix = None
+            if anteriores or (total_pix is not None and centavos(total_pix) > centavos(valor_receb)):
+                usado = sum(p[3] for p in anteriores)
+                limite = anteriores[0][4] if anteriores else centavos(total_pix)
+                for _, id_v, _, parte, _ in anteriores:
+                    st.caption(f"Frete interno #{id_v} · {fmt_brl(parte / 100)}")
+                if limite and limite >= usado + centavos(valor_receb):
+                    st.caption(f"Comprovante {fmt_brl(limite / 100)} · já usado {fmt_brl(usado / 100)} · "
+                               f"restará {fmt_brl((limite - usado - centavos(valor_receb)) / 100)}")
+                    if st.checkbox("Conferi o comprovante e confirmo a divisão entre fretes do mesmo contratante.",
+                                   key=chave + "_pix"):
+                        aceite_pix = anteriores
             repetido = valor_receb is not None and conflito_pagamento(
                 recebimentos_ativos, ref_receb, data_receb, tipo_receb, valor_receb)
             distinto = False
-            if not repetido and valor_receb and ref_receb.strip() and sem_prova(
-                    recebimentos_ativos, ref_receb, data_receb, tipo_receb, valor_receb):
+            if not repetido and valor_receb and ref_receb.strip() and (duvidas or sem_prova(
+                    recebimentos_ativos, ref_receb, data_receb, tipo_receb, valor_receb)):
                 distinto = st.checkbox(
                     "Conferi os comprovantes. Este é outro pagamento, com referência própria.",
                     key=chave + "_distinto")
@@ -256,7 +295,7 @@ def render(ctx):
                 value=False,
                 key=chave,
             ) if acima_negociado else False
-            registrar_receb = st.form_submit_button("Registrar Recebimento Confirmado", key=prefixo + "registrar",
+            registrar_receb = st.form_submit_button("Registrar Recebimento Confirmado", key=prefixo + "registrar", disabled=cancelada,
                                                     width="stretch")
 
         if registrar_receb:
@@ -274,7 +313,9 @@ def render(ctx):
                         observacao=obs_receb.strip() or None,
                         valor_recebido=centavos(valor_receb) / 100,
                     ), distinto=distinto, excedente=confirmar_excedente,
-                        ficha_aberta=st.session_state.get("_base_frete"))
+                        ficha_aberta=st.session_state.get("_base_frete"), total_pix=total_pix,
+                        aceite_pix=aceite_pix, contratante=get_campo("cli_id"),
+                        distintos_pix=duvidas if distinto else None)
 
         if recebimentos_frete:
             st.dataframe(
@@ -286,6 +327,7 @@ def render(ctx):
                         "Forma": r["forma_pagamento"],
                         "Referência": r["referencia"] or "-",
                         "Valor (R$)": r["valor_recebido"],
+                        "Total do Pix (R$)": r.get("total_comprovante_pix"),
                         "Situação": "Cancelado" if r["cancelado"] else "Confirmado",
                         "Motivo cancelamento": r["motivo_cancelamento"] or "",
                     }
@@ -294,9 +336,11 @@ def render(ctx):
                 hide_index=True,
                 width="stretch",
             )
-            if recebimentos_ativos:
+            conjunto_ui.historico(SessionLocal, viagem_sel_id, recebimentos_frete)
+            individuais = [r for r in recebimentos_ativos if not r.get("id_conjunto")]
+            if individuais:
                 with st.expander("Corrigir lançamento: cancelar recebimento sem apagar histórico"):
-                    opcoes_cancelamento = {r["id_recebimento"]: r for r in recebimentos_ativos}
+                    opcoes_cancelamento = {r["id_recebimento"]: r for r in individuais}
                     cancelar_id = st.selectbox(
                         "RECEBIMENTO A CANCELAR",
                         options=list(opcoes_cancelamento),
@@ -321,7 +365,7 @@ def render(ctx):
                                     id_viagem=viagem_sel_id, cancelado=False
                                 ).with_for_update().all()
                                 recebido_db = next((r for r in ativos_db if r.id_recebimento == cancelar_id), None)
-                                if (recebido_db is None or vista != (prefixo, revisao)
+                                if (recebido_db is None or recebido_db.id_conjunto or vista != (prefixo, revisao)
                                         or assinatura(ativos_db) != revisao):
                                     raise Conflito("O recebimento mudou ou já foi cancelado. Confira o histórico.")
                                 recebido_db.cancelado = True

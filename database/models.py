@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -173,6 +174,7 @@ class Viagem(Base):
     id_saida_coleta = Column(Integer, ForeignKey("saidas_operacionais.id_saida", ondelete="SET NULL"), nullable=True, index=True)
     data_criacao = Column(DateTime, default=_agora_utc)
     status_viagem = Column(String(50), default="Planejada")
+    motivo_cancelamento = Column(String(200), nullable=True)
     tipo_viagem = Column(String(30), default="Individual")
     tipo_frete = Column(String(50), default="Dedicado")
     rota_origem = Column(String(120))
@@ -247,6 +249,22 @@ class FreteFinanceiro(Base):
     cliente = relationship("Cliente")
 
 
+class RecebimentoConjunto(Base):
+    """Um pagamento, um comprovante opcional, uma parcela por frete."""
+    __tablename__ = "recebimentos_conjuntos"
+
+    id_conjunto = Column(Integer, primary_key=True, autoincrement=True)
+    id_cliente = Column(Integer, ForeignKey("clientes.id_cliente"), nullable=False)
+    data_recebimento = Column(Date, nullable=False)
+    forma_pagamento = Column(String(40), nullable=False)
+    referencia = Column(String(120), nullable=False)
+    valor_total = Column(Numeric(12, 2), nullable=False)
+    tipo_arquivo = Column(String(24))
+    resumo_arquivo = Column(String(64))
+    arquivo = Column(LargeBinary)
+    criado_em = Column(DateTime, default=_agora_utc, nullable=False)
+
+
 class RecebimentoFrete(Base):
     """Pagamento de fato recebido, distinto de adiantamento/saldo previstos.
 
@@ -256,6 +274,7 @@ class RecebimentoFrete(Base):
     __tablename__ = "recebimentos_frete"
 
     id_recebimento = Column(Integer, primary_key=True, autoincrement=True)
+    id_conjunto = Column(Integer, ForeignKey("recebimentos_conjuntos.id_conjunto"), index=True)
     id_viagem = Column(Integer, ForeignKey("viagens.id_viagem"), nullable=False, index=True)
     data_recebimento = Column(Date, nullable=False)
     tipo_parcela = Column(String(30), nullable=False)
@@ -263,6 +282,7 @@ class RecebimentoFrete(Base):
     referencia = Column(String(120))
     observacao = Column(String(200))
     valor_recebido = Column(Numeric(12, 2), nullable=False)
+    total_comprovante_pix = Column(Numeric(12, 2), nullable=True)
     criado_em = Column(DateTime, default=_agora_utc)
     cancelado = Column(Boolean, nullable=False, default=False)
     data_cancelamento = Column(Date, nullable=True)

@@ -14,6 +14,7 @@ from sqlalchemy import func
 
 from database.connection import SessionLocal
 from faeg_app import agenda, coleta, peso, rotas, vinculos
+from faeg_app.controle_financeiro import EM_REVISAO, conferir_contrato
 from faeg_app.gravacao import (
     confirmar, conferir, escrita, versao, versao_frete, Conflito, EdicaoDesatualizada,
 )
@@ -170,7 +171,9 @@ def situacao_financeira_por_recebimentos(valor_negociado, total_recebido):
         return None
     if negociado <= 0:
         return "Recebimento a Conferir"
-    if recebido >= negociado:
+    if recebido > negociado:
+        return "Excedente a conferir"
+    if recebido == negociado:
         return "Pagamento Quitado"
     return "Recebimento Parcial"
 
@@ -533,6 +536,7 @@ def carregar_todos_recebimentos():
         return [
             {
                 "id_recebimento": r.id_recebimento,
+                "id_conjunto": r.id_conjunto,
                 "id_viagem": r.id_viagem,
                 "codigo_viagem": resolver_codigo_viagem(r.viagem, r.viagem.ciclo),
                 "id_frete": r.viagem.id_frete_externo or "-",
@@ -541,6 +545,7 @@ def carregar_todos_recebimentos():
                 "forma_pagamento": r.forma_pagamento,
                 "referencia": r.referencia,
                 "observacao": r.observacao,
+                "total_comprovante_pix": float(r.total_comprovante_pix) if r.total_comprovante_pix else None,
                 "valor_recebido": float(r.valor_recebido),
                 "cancelado": bool(r.cancelado),
                 "data_cancelamento": r.data_cancelamento,
@@ -732,9 +737,10 @@ def carregar_todas_viagens_consulta():
             )
             # Parcelas previstas NÃO são recebimentos nem receita negociada:
             # não substituem o valor negociado ausente no fechamento.
-            receita_base = 0.0 if legado_ambiguo else v_neg
-            saldo_a_receber_real = round(max(0.0, v_neg - total_recebido_real), 2) if not legado_ambiguo else None
-            excedente_recebido = round(max(0.0, total_recebido_real - v_neg), 2) if not legado_ambiguo else None
+            cancelada = vg.status_viagem == "Cancelada"
+            receita_base = 0.0 if legado_ambiguo or cancelada else v_neg
+            saldo_a_receber_real = round(max(0.0, receita_base - total_recebido_real), 2) if not legado_ambiguo else None
+            excedente_recebido = round(max(0.0, total_recebido_real - v_neg), 2) if not (legado_ambiguo or cancelada) else None
             tot_desp = desp_por_viagem.get(vg.id_viagem, 0.0)
             res_liq = receita_base - tot_desp
             od_ini = to_int(vg.odometro_inicial)
@@ -771,7 +777,8 @@ def carregar_todas_viagens_consulta():
                         if vg.id_saida_coleta in saida_ordinal else "-"
                     ),
                     "status": situacao_operacional(vg.status_viagem),
-                    "financeiro": "Conferir legado" if legado_ambiguo else situacao_financeira_por_recebimentos(v_neg, total_recebido_real) or "Sem recebimento",
+                    "motivo_cancelamento": vg.motivo_cancelamento,
+                    "financeiro": EM_REVISAO if cancelada else "Conferir legado" if legado_ambiguo else situacao_financeira_por_recebimentos(v_neg, total_recebido_real) or "Sem recebimento",
                     "tipo_viagem": tipo_viagem_atual,
                     "ciclo": ciclo_nome_limpo,
                     "tipo_frete": tipo_frete_atual,
@@ -797,7 +804,7 @@ def carregar_todas_viagens_consulta():
                     "financeiro_legado_ambiguo": legado_ambiguo,
                     "valor_adiantamento": v_adi,
                     "valor_saldo": v_sal,
-                    "total_previsto": total_previsto,
+                    "total_previsto": 0.0 if cancelada else total_previsto,
                     "total_recebido": total_recebido_real,
                     "saldo_a_receber": saldo_a_receber_real,
                     "excedente_recebido": excedente_recebido,
@@ -952,7 +959,7 @@ def render_navegacao_rodape(idx_atual, menu_itens):
 
 
 def limpar_widgets_viagem():
-    for chave in ("_base_frete", "_base_ciclo", "_base_rascunho", "_conflito_frete", "_rever_novo_frete"):
+    for chave in ("_base_frete", "_base_ciclo", "_base_rascunho", "_conflito_frete", "_rever_novo_frete", "_rever_contrato"):
         st.session_state.pop(chave, None)
     st.session_state.pop("_rec_ativo", None)
     st.session_state.pop("_rec_proposta", None)
@@ -1091,6 +1098,9 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                     "odo_ini": to_int(vg.odometro_inicial),
                     "odo_fin": to_int(vg.odometro_final),
                     "status_viagem": situacao_operacional(vg.status_viagem),
+                    "motivo_cancelamento": vg.motivo_cancelamento or "",
+                    "_cancelada_salva": vg.status_viagem == "Cancelada",
+                    "_motivo_salvo": bool(vg.motivo_cancelamento),
                 }
                 if vg.local_coleta is not None:
                     vinculos.registrar_coleta(
@@ -1304,6 +1314,7 @@ def montar_previa_financeira_ciclo(id_viagem_atual, despesas_frete_atual, client
         "tipo_viagem": "Ciclo",
         "ciclo": identificador,
         "cliente": cli_obj["razao_social"] if cli_obj else "Não informado",
+        "status": get_campo("status_viagem", "Planejada"),
         "valor_negociado": to_float(get_campo("valor_negociado", 0.0)),
         "valor_adiantamento": to_float(get_campo("valor_adiant", 0.0)),
         "valor_saldo": to_float(get_campo("valor_saldo", 0.0)),
@@ -1395,6 +1406,7 @@ def _conferir_novo_frete(db, viagem, ciclo, cliente, valor, confirmacao):
 
 def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
     st.session_state.pop("_rever_novo_frete", None)
+    st.session_state.pop("_rever_contrato", None)
     mot_id = get_campo("mot_id", 0)
     vei_id = get_campo("vei_id", 0)
     cli_id = get_campo("cli_id", 0)
@@ -1477,6 +1489,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
                 if frete_salvo is None:
                     raise Conflito("Frete indisponível. Confira a lista de viagens.")
                 conferir(st.session_state.get("_base_frete"), versao_frete(frete_salvo), "O frete ou o ciclo")
+            conferir_contrato(session, frete_salvo if id_viagem_atual else None,
+                              form, st.session_state, confirmacao)
             faltam = _revalidar_na_sessao(session, form)
             if faltam:
                 carregar_listas_base.clear()
@@ -1566,6 +1580,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
                     id_frete_externo=id_frete_digitado or None,
                     id_saida_coleta=None if ref_provisoria else id_saida_vinculada,
                     status_viagem=get_campo("status_viagem", "Planejada"),
+                    motivo_cancelamento=(form.get("motivo_cancelamento") or "").strip()
+                    if form.get("status_viagem") == "Cancelada" else None,
                     tipo_viagem=tipo_viagem_val,
                     tipo_frete=tipo_frete_val,
                     rota_origem=origem_val or None,
@@ -1718,6 +1734,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
                     vg.id_local_entrega = ent_id
                     vg.id_frete_externo = id_frete_digitado or None
                     vg.status_viagem = get_campo("status_viagem", "Planejada")
+                    if vg.status_viagem == "Cancelada":
+                        vg.motivo_cancelamento = form["motivo_cancelamento"].strip()
                     vg.tipo_viagem = tipo_viagem_val
                     vg.tipo_frete = tipo_frete_val
                     vg.rota_origem = origem_val or None
@@ -1762,7 +1780,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
     except Conflito as exc:
         if id_viagem_atual and isinstance(exc, EdicaoDesatualizada):
             st.session_state["_conflito_frete"] = str(exc)
-        carregar_listas_base.clear()
+        from faeg_app.gravacao import limpar_consultas
+        limpar_consultas()
         st.warning(str(exc))
     except ValueError as exc:
         st.warning(str(exc))

@@ -13,6 +13,8 @@ erDiagram
     CICLOS_OPERACIONAIS ||--o{ SAIDAS_OPERACIONAIS : executa
     VIAGENS ||--o| FRETES_FINANCEIRO : negocia
     VIAGENS ||--o{ RECEBIMENTOS_FRETE : registra
+    CLIENTES ||--o{ RECEBIMENTOS_CONJUNTOS : paga
+    RECEBIMENTOS_CONJUNTOS |o--|{ RECEBIMENTOS_FRETE : distribui
     VIAGENS ||--o{ VIAGENS_DESPESAS : possui
     VEICULOS ||--o{ VIAGENS : aloca
     MOTORISTAS ||--o{ VIAGENS : conduz
@@ -66,14 +68,23 @@ erDiagram
         int id_ciclo FK
         int id_saida_coleta FK
         string codigo_viagem UK
+        string motivo_cancelamento
     }
     FRETES_FINANCEIRO {
         int id_viagem PK
         int id_cliente FK
         decimal valor_negociado_total
     }
+    RECEBIMENTOS_CONJUNTOS {
+        int id_conjunto PK
+        int id_cliente FK
+        string referencia
+        decimal valor_total
+        binary arquivo
+    }
     RECEBIMENTOS_FRETE {
         int id_recebimento PK
+        int id_conjunto FK
         int id_viagem FK
         decimal valor_recebido
     }

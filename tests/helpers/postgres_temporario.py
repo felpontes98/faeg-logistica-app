@@ -49,7 +49,7 @@ def executar():
                 print("PostgreSQL", conn.exec_driver_sql("SHOW server_version").scalar_one(),
                       "temporário em loopback. Diretório conferido.", flush=True)
             return pytest.main(["-q", "-p", "no:cacheprovider", "--tb=short",
-                                "tests/test_gravacao.py"], plugins=[BancoTeste()])
+                                "tests/test_gravacao.py", "tests/test_controles_financeiros.py", "tests/test_recebimento_conjunto.py"], plugins=[BancoTeste()])
         finally:
             motor.dispose()
             if (dados / "postmaster.pid").exists():

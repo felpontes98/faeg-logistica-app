@@ -37,10 +37,11 @@ def consolidar_ciclos(fretes, despesas_ciclo=None):
             ambiguo = len(itens) > 1 and item.get("financeiro_individual") is False
             detalhe = dict(item)
             detalhe["financeiro_legado_ambiguo"] = ambiguo
-            detalhe["negociado_considerado"] = 0.0 if ambiguo else float(item.get("valor_negociado") or 0)
+            detalhe["negociado_considerado"] = 0.0 if ambiguo or item.get("status") == "Cancelada" else float(item.get("valor_negociado") or 0)
             itens_detalhados.append(detalhe)
         ambiguos = [item for item in itens_detalhados if item["financeiro_legado_ambiguo"]]
-        receitas = [item for item in itens_detalhados if not item["financeiro_legado_ambiguo"]]
+        receitas = [item for item in itens_detalhados if not item["financeiro_legado_ambiguo"]
+                    and item.get("status") != "Cancelada"]
         receita = round(sum(float(i.get("valor_negociado") or 0) for i in receitas), 2)
         adiantamentos = round(sum(float(i.get("valor_adiantamento") or 0) for i in receitas), 2)
         saldos = round(sum(float(i.get("valor_saldo") or 0) for i in receitas), 2)

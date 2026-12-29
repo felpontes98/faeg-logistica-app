@@ -122,6 +122,11 @@ def render(ctx):
         "Para a visão operacional com esses custos, consulte o Fechamento por Ciclo na Etapa 9."
     )
 
+    canceladas = [v for v in filtradas if v.get("status") == "Cancelada"]
+    if canceladas:
+        st.info(f"{len(canceladas)} cancelada(s) fora da cobrança. "
+                f"Recebimentos para conferir já incluídos no caixa: "
+                f"{fmt_brl(sum(v['total_recebido'] for v in canceladas))}.")
     if not filtradas:
         st.info("Nenhuma viagem encontrada para os filtros aplicados.")
     else:
@@ -132,6 +137,7 @@ def render(ctx):
                     "ID Frete": v["id_frete"],
                     "Saída de Coleta": v.get("saida_coleta", "-"),
                     "Situação operacional": v["status"],
+                    "Motivo do cancelamento": v.get("motivo_cancelamento") or "-",
                 "Situação financeira": v.get("financeiro"),
                     "Tipo": v["tipo_viagem"],
                     "Ciclo": v["ciclo"],

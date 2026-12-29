@@ -82,7 +82,12 @@ def render(ctx):
     with tab_rel_viagem:
         v_neg_r = to_float(get_campo("valor_negociado", 0.0))
         v_rec_r = to_float(get_campo("valor_adiant", 0.0)) + to_float(get_campo("valor_saldo", 0.0))
-        receita_r = v_neg_r
+        cancelada = status_ctx == "Cancelada" or get_campo("_cancelada_salva", False)
+        receita_r = 0.0 if cancelada else v_neg_r
+        if cancelada:
+            v_rec_r = 0.0
+            st.info("Cancelada · fora da cobrança. Custos e recebimentos preservados para conferência.")
+            st.text(get_campo("motivo_cancelamento", "") or "Sem motivo registrado no histórico.")
         receb_real_r = round(sum(
             r["valor_recebido"] for r in carregar_recebimentos_viagem(viagem_sel_id)
             if not r["cancelado"]
@@ -132,7 +137,7 @@ def render(ctx):
         exibir_indicadores(
             [
                 ("Recebido de Fato", fmt_brl(receb_real_r)),
-                ("Saldo a Receber", fmt_brl(saldo_real_r), "destaque"),
+                ("Saldo a Receber", "Em conferência" if cancelada else fmt_brl(saldo_real_r), "destaque"),
                 ("Parcelas Previstas", fmt_brl(v_rec_r)),
             ],
             colunas=3,
@@ -151,7 +156,8 @@ def render(ctx):
             "destino": get_campo("rota_destino") or "-",
             "tipo_viagem": get_campo("tipo_viagem", "Individual"),
             "frete_info": f"{get_campo('tipo_frete', 'Dedicado')} / {get_campo('forma_contrat', '-')}",
-            "status": f"{status_ctx} / {atual.get('financeiro') or 'Sem recebimento'}",
+            "status": ("Cancelada · conferir acerto. " + (get_campo("motivo_cancelamento") or "Motivo pendente")
+                       if cancelada else f"{status_ctx} / {atual.get('financeiro') or 'Sem recebimento'}"),
             "km_real_fmt": f"{fmt.numero(km_r, 0)} km" if km_r is not None else "Não informado",
             "receita_fmt": fmt_brl(receita_r),
             "despesa_fmt": fmt_brl(custos_r),
@@ -160,7 +166,7 @@ def render(ctx):
             "margem_fmt": f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável",
             "parcelas_previstas_fmt": fmt_brl(v_rec_r),
             "recebido_real_fmt": fmt_brl(receb_real_r),
-            "saldo_receber_fmt": fmt_brl(saldo_real_r),
+            "saldo_receber_fmt": "Em conferência" if cancelada else fmt_brl(saldo_real_r),
         }
         desps_pdf = [
             {
@@ -247,6 +253,13 @@ def render(ctx):
             filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro)
             vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
             st.text(filtros.descricao)
+            cancelados = [v for v in vg_bi_filtradas if v.get("status") == "Cancelada"]
+            nota_cancelados = ""
+            if cancelados:
+                em_revisao = sum(v["total_recebido"] for v in cancelados)
+                nota_cancelados = (f"Cancelados fora da cobrança: {len(cancelados)}. "
+                                   f"Recebimentos a conferir já incluídos no caixa: {fmt_brl(em_revisao)}.")
+                st.info(nota_cancelados)
             if not vg_bi_filtradas:
                 st.info("Nenhuma viagem corresponde aos filtros atuais. O PDF mostrará zero viagens.")
 
@@ -423,6 +436,7 @@ def render(ctx):
             st.markdown('<div class="sec-subtitle">Exportação Executiva Consolidada</div>', unsafe_allow_html=True)
             resumo_pdf_bi = {
                 "filtro_desc": filtros.descricao,
+                "cancelamentos": nota_cancelados,
                 "qtd_viagens": len(vg_bi_filtradas),
                 "km_total_fmt": km_global_fmt,
                 "receita_fmt": fmt_brl(rec_global),
@@ -543,7 +557,7 @@ def render(ctx):
                         "Negociado Considerado (R$)": to_float(f["negociado_considerado"]),
                         "Recebido de Fato (R$)": to_float(f["total_recebido"]),
                         "Despesas (R$)": to_float(f["total_despesas"]),
-                        "Situação Financeira": "Legado para conferir" if f["financeiro_legado_ambiguo"] else "Individualizado",
+                        "Situação Financeira": "Cancelada · conferir" if f.get("status") == "Cancelada" else "Legado para conferir" if f["financeiro_legado_ambiguo"] else "Individualizado",
                     }
                     for f in ciclo_aberto["fretes"]
                 ]),

@@ -78,9 +78,18 @@ def render(ctx):
         "SITUAÇÃO DA OPERAÇÃO",
         OPCOES_SITUACAO_OPERACAO,
         index=OPCOES_SITUACAO_OPERACAO.index(status_atual) if status_atual in OPCOES_SITUACAO_OPERACAO else 0,
-        key="w_status_viagem", on_change=sync_campo,
+        key="w_status_viagem", on_change=sync_campo, disabled=get_campo("_cancelada_salva", False),
         args=("w_status_viagem", "status_viagem"),
     )
+    cancelada = status_atual == "Cancelada" or get_campo("_cancelada_salva", False)
+    if cancelada:
+        motivo = get_campo("motivo_cancelamento", "")
+        st.text_input("MOTIVO DO CANCELAMENTO *", value=motivo, max_chars=200,
+                      disabled=get_campo("_motivo_salvo", False),
+                      key="w_motivo_cancelamento", on_change=sync_campo,
+                      args=("w_motivo_cancelamento", "motivo_cancelamento"))
+        st.info("Fora da cobrança normal. Confira os recebimentos, os custos e o eventual acerto. "
+                "Nenhum valor será devolvido automaticamente.")
     odo_ini_v = to_int(get_campo("odo_ini", 0))
     odo_fin_v = to_int(get_campo("odo_fin", 0))
     if modo_saidas:
@@ -238,7 +247,7 @@ def render(ctx):
         )
 
     v_neg_dre = to_float(get_campo("valor_negociado", 0.0))
-    receita_dre = v_neg_dre
+    receita_dre = 0.0 if cancelada else v_neg_dre
 
     if viagem_sel_id == 0:
         custos_dre = sum(to_float(d["valor_total"]) for d in st.session_state.get("despesas_temp", [])
@@ -293,13 +302,13 @@ def render(ctx):
         [
             ("NEGOCIADO", fmt_brl(v_neg_dre)),
             ("RECEBIDO DE FATO", fmt_brl(reais_recebidos)),
-            ("SALDO A RECEBER", fmt_brl(max(0.0, v_neg_dre - reais_recebidos)), "destaque"),
+            ("SALDO A RECEBER", "Em conferência" if cancelada else fmt_brl(max(0.0, v_neg_dre - reais_recebidos)), "destaque"),
         ],
         colunas=3,
     )
     if viagem_sel_id == 0:
         st.caption("Para registrar pagamentos efetivos na Etapa 4, primeiro salve o frete.")
-    elif excede(v_neg_dre, reais_recebidos):
+    elif not cancelada and excede(v_neg_dre, reais_recebidos):
         st.warning("O total recebido supera o valor negociado. Confira os lançamentos e o contrato.")
 
     if get_campo("tipo_viagem", "Individual") == "Ciclo":
@@ -358,7 +367,7 @@ def render(ctx):
                             "Negociado Considerado (R$)": to_float(i["negociado_considerado"]),
                             "Recebido de Fato (R$)": to_float(i["total_recebido"]),
                             "Despesas (R$)": to_float(i["total_despesas"]),
-                            "Situação Financeira": "Legado para conferir" if i["financeiro_legado_ambiguo"] else "Individualizado",
+                            "Situação Financeira": "Cancelada · conferir" if i.get("status") == "Cancelada" else "Legado para conferir" if i["financeiro_legado_ambiguo"] else "Individualizado",
                         }
                         for i in previa["fretes"]
                     ]),

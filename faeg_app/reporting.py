@@ -35,6 +35,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
                 "Saída de Coleta": v.get("saida_coleta", "-"),
                 "ID Interno Saída": v.get("id_saida_coleta"),
                 "Situação operacional": v["status"],
+                "Motivo do cancelamento": v.get("motivo_cancelamento"),
                 "Situação financeira": v.get("financeiro"),
                 "Tipo Viagem": v["tipo_viagem"],
                 "Ciclo": v["ciclo"],
@@ -180,6 +181,8 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
             "Referência": r["referencia"],
             "Observação": r["observacao"],
             "Valor (R$)": r["valor_recebido"],
+            "Total do Pix (R$)": r.get("total_comprovante_pix"),
+            "Recebimento conjunto": r.get("id_conjunto"),
             "Situação": "Cancelado" if r["cancelado"] else "Confirmado",
             "Data Cancelamento": r["data_cancelamento"].strftime("%d/%m/%Y") if r["data_cancelamento"] else None,
             "Motivo Cancelamento": r["motivo_cancelamento"],
@@ -187,7 +190,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
         for r in (recebimentos or [])
     ], columns=[
         "Código Viagem", "ID Frete", "Data Recebimento", "Tipo Parcela",
-        "Forma Pagamento", "Referência", "Observação", "Valor (R$)",
+        "Forma Pagamento", "Referência", "Observação", "Valor (R$)", "Total do Pix (R$)", "Recebimento conjunto",
         "Situação", "Data Cancelamento", "Motivo Cancelamento",
     ])
     fornecedores_map = {f["id_fornecedor"]: f["nome_fantasia"] for f in fornecedores}
@@ -337,6 +340,10 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
 
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:
         df_viagens.to_excel(writer, sheet_name="Viagens_e_Ciclos", index=False)
+        if not df_viagens.empty:
+            revisao = df_viagens[df_viagens["Situação operacional"] == "Cancelada"]
+            if not revisao.empty:
+                revisao.to_excel(writer, sheet_name="Cancelados_Conferencia", index=False)
         df_desp.to_excel(writer, sheet_name="Despesas_Viagens", index=False)
         df_mot.to_excel(writer, sheet_name="Cad_Motoristas", index=False)
         df_vei.to_excel(writer, sheet_name="Cad_Veiculos", index=False)
@@ -628,6 +635,9 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
         linhas_filtro = wrap(selecao, width=64, break_on_hyphens=False)
     if separador:
         linhas_filtro += wrap("Cliente: " + cliente, width=64, break_on_hyphens=False)
+
+    if resumo_geral.get("cancelamentos"):
+        linhas_filtro += wrap(resumo_geral["cancelamentos"], width=83, break_on_hyphens=False)
 
     def cabecalho_painel():
         altura = 44 + 12 * len(linhas_filtro)
