@@ -2,6 +2,13 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.2.0 — Acesso pelo celular e aplicativo Android
+
+- Adaptação das 11 etapas ao toque, com menu retrátil, indicação de progresso, campos e botões maiores e teclados sugeridos conforme o campo. A apresentação do desktop foi preservada.
+- Abas de Relatórios e Cadastros em linhas, horários de coleta e entrega lado a lado quando houver espaço e aviso de perda de conexão sem reenvio automático.
+- Aplicativo Android 8 ou superior integrado ao mesmo endereço restrito. O navegador do aparelho conduz o login e os downloads. A instalação do APK não concede acesso ao sistema.
+- Sem mudanças nas regras de negócio, no modelo de dados ou nos formatos de exportação.
+
 ## v1.1.0 — Formatação automática nos cadastros e fretes
 
 - Ao sair do campo, telefone com DDD, CPF, CNPJ numérico ou alfanumérico, CEP, UF e placas recebem o formato brasileiro. Contatos com nomes ou ramais e documentos incompletos permanecem editáveis.

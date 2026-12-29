@@ -17,7 +17,9 @@ def estilos():
 
 @lru_cache(maxsize=1)
 def formatacao():
-    return (Path(__file__).resolve().parents[1] / "assets/formatacao.js").read_text(encoding="utf-8")
+    pasta = Path(__file__).resolve().parents[1] / "assets"
+    return "\n".join((pasta / nome).read_text(encoding="utf-8")
+                     for nome in ("formatacao.js", "celular.js"))
 
 
 def aplicar_tema():

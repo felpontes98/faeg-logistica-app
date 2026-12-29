@@ -835,6 +835,185 @@
         }
         [data-testid="stMain"] :is([class*="st-key-next_step_"], [class*="st-key-prev_step_"]) button { padding-inline: .4rem; }
     }
+    /* A mesma ficha em telas estreitas. Nenhum controle de negócio é duplicado. */
+    @media (max-width: 740px) {
+        #faeg-sem-rede {
+            position: fixed;
+            inset: auto 1rem calc(1rem + env(safe-area-inset-bottom));
+            z-index: 999999;
+            pointer-events: none;
+            padding: .8rem 1rem;
+            background: #762d12;
+            color: white;
+            border-radius: .6rem;
+            font: 550 .85rem/1.4 var(--faeg-font);
+        }
+        .stApp [data-testid="stMain"] {
+            scroll-padding-block: 4.3rem calc(1.5rem + env(safe-area-inset-bottom));
+        }
+        [data-testid="stMainBlockContainer"] {
+            padding: 3.4rem max(.63rem,env(safe-area-inset-right))
+                     calc(2rem + env(safe-area-inset-bottom)) max(.63rem,env(safe-area-inset-left));
+        }
+        [data-testid="stHeader"] { border-bottom: 1px solid var(--rule); }
+        .stApp button[data-testid="stExpandSidebarButton"] {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 6.25rem;
+            min-height: 44px;
+            padding: .35rem .7rem;
+            gap: .25rem;
+            background: var(--navy);
+            color: white;
+            border-radius: .7rem;
+        }
+        .stApp button[data-testid="stExpandSidebarButton"]::after {
+            content: "Etapas";
+            font: 620 .8rem/1.2 var(--faeg-font);
+        }
+        .stApp button[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { color: white; }
+        [data-testid="stSidebarCollapseButton"] button { min-width: 44px; min-height: 44px; }
+        [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+            padding-inline: .75rem;
+            padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+        }
+        [data-testid="stSidebar"] .sidebar-logo-img { max-height: 2.65rem; }
+        [data-testid="stSidebar"] .sidebar-active-trip-card { padding: .55rem .75rem; }
+        [data-testid="stMain"] .top-context-bar {
+            grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);
+            padding: .76rem .89rem;
+            gap: .54rem .8rem;
+        }
+        [data-testid="stMain"] .ctx-item { gap: .14rem; }
+        [data-testid="stMain"] .ctx-val { font-size: .8rem; }
+        [data-testid="stMain"] .ctx-status-group { row-gap: .35rem; padding-top: .5rem; }
+        [data-testid="stMain"] [class*="st-key-etapa_frete_"] { padding: .94rem .78rem 1rem; gap: .78rem; }
+        [data-testid="stMain"] .tab-header-wrap {
+            position: relative;
+            align-items: center;
+            padding-bottom: .8rem;
+            border: none;
+        }
+        [data-testid="stMain"] .tab-header-wrap::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0;
+            height: 3px;
+            border-radius: 4px;
+            background: linear-gradient(to right, var(--accent) var(--progresso, 0%), var(--rule) 0);
+        }
+        [data-testid="stMain"] .tab-title { line-height: 1.32; letter-spacing: -.017em; }
+        [data-testid="stMain"] .tab-step-pill { color: #284b63; background: #edf4f9; }
+        [data-testid="stMain"] .st-key-etapa_frete_7 h3 {
+            font: 650 .94rem/1.35 var(--faeg-font);
+            padding-block: .2rem .1rem;
+        }
+        [data-testid="stMain"] [data-testid="stForm"] { padding: .8rem; }
+        [data-testid="stMain"] [data-testid="stWidgetLabel"] p { line-height: 1.42; font-size: .75rem; }
+        .stApp [data-testid="stMain"] :is(input,textarea,[role="spinbutton"],[role="combobox"]) {
+            font-size: .91rem !important;
+            scroll-margin-block: .9rem;
+        }
+        .stApp [data-faeg-valor]:not(:focus-within)::before {
+            inset-inline: .55rem 5.65rem;
+            font-size: .91rem;
+        }
+        .stApp [data-testid="stMain"] :is([data-testid="stTextInputRootElement"],
+            [data-testid="stNumberInputContainer"],[data-testid="stDateInputField"],
+            [data-testid="stTimeInputTimeDisplay"],[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+            [data-testid="stSelectbox"] > div > div:has([role="combobox"])) {
+            min-height: 46px;
+            align-items: center;
+        }
+        .stApp [data-testid="stMain"] :is(input[data-testid="stNumberInputField"],
+            input[data-testid="stTextInputField"],input[role="combobox"]) { min-height: 42px; }
+        [data-testid="stMain"] :is([data-testid="stNumberInputContainer"],
+            [data-testid="stDateInputField"],[data-testid="stTimeInputTimeDisplay"]) button {
+            min-width: 44px; min-height: 44px;
+        }
+        .stApp [data-testid="stMain"] :is(.stButton,.stFormSubmitButton,.stDownloadButton) button,
+        [data-testid="stSidebar"] .stButton button, .st-key-menu_operacional_radio label[data-testid="stRadioOption"],
+        [data-testid="stMain"] [data-testid="stExpander"] summary,
+        [data-testid="stMain"] label:is([data-testid="stCheckbox"],[data-testid="stRadioOption"]) {
+            min-height: 46px;
+            touch-action: manipulation;
+        }
+        [data-testid="stMain"] :is([class*="st-key-prev_step_"],[class*="st-key-next_step_"]) button p {
+            font-size: .76rem;
+        }
+        [data-testid="stMain"] [class*="st-key-next_step_"] button {
+            color: white;
+            background: var(--navy);
+            border-color: var(--navy);
+        }
+        [data-testid="stMain"] [class*="st-key-next_step_"] button p { color: inherit; }
+        /* Abas originais, inclusive seu estado e a navegação pelas setas. */
+        [data-testid="stMain"] [data-testid="stTabs"] [role="tablist"] {
+            display: grid;
+            grid-template-columns: repeat(2,minmax(0,1fr));
+            width: 100%;
+            height: auto;
+            max-height: none;
+            gap: .35rem;
+            padding: .18rem;
+            overflow: visible;
+            border: 0;
+            box-shadow: none;
+        }
+        [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-width: 0;
+            height: auto;
+            min-height: 46px;
+            padding: .38rem .3rem;
+            border: 1px solid var(--rule);
+            border-radius: .55rem;
+            background: #f5f8fb;
+            white-space: normal;
+        }
+        [data-testid="stMain"] [role="tab"] p {
+            font-size: .76rem; white-space: normal; text-align: center; line-height: 1.28;
+            overflow-wrap: anywhere;
+        }
+        [data-testid="stMain"] [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+            background: var(--navy);
+            border-color: var(--navy);
+            box-shadow: inset 0 -3px var(--accent);
+        }
+        [data-testid="stMain"] [role="tab"][aria-selected="true"] p { color: white; font-weight: 600; }
+        [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] > div:empty { display: none; }
+        [data-testid="stMain"] [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+        .st-key-etapa_frete_11 [role="tab"]:last-child:nth-child(odd) { grid-column: 1/-1; }
+        [data-testid="stMain"] .faeg-indicator-card { padding: .72rem; min-width: 0; }
+        [data-testid="stMain"] .faeg-indicator-value { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+        [data-testid="stMain"] .dre-row { column-gap: .8rem; }
+        [data-testid="stMain"] [data-testid="stDataFrame"] { max-width: 100%; }
+        [data-testid="stMain"] [data-testid="stDataFrame"]::after {
+            content: "Deslize para consultar outras colunas";
+            color: var(--slate);
+            font-size: .74rem;
+            line-height: 1.4;
+            display: block;
+            padding-top: .38rem;
+        }
+    }
+    @media (min-width: 360px) and (max-width: 740px) {
+        [data-testid="stMain"] .st-key-etapa_frete_11 [data-testid="stTabs"] [role="tablist"] {
+            grid-template-columns: repeat(6,minmax(0,1fr));
+        }
+        [data-testid="stMain"] .st-key-etapa_frete_11 [role="tab"]:nth-child(n) { grid-column: span 2; }
+        [data-testid="stMain"] .st-key-etapa_frete_11 [role="tab"]:nth-child(n+4) { grid-column: span 3; }
+        [data-testid="stMain"] :is(.st-key-etapa_frete_5,.st-key-etapa_frete_6)
+            [data-testid="stHorizontalBlock"]:has([data-testid="stTimeInput"]) > .stColumn:has([data-testid="stTimeInput"]) {
+            flex: 1 1 42%;
+            min-width: 0;
+            width: auto;
+        }
+    }
     @media (max-width: 340px) {
         .top-context-bar { grid-template-columns: minmax(0,1fr); }
     }

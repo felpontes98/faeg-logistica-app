@@ -6,6 +6,12 @@ Sistema web de gestão logística da FAEG para planejar viagens, acompanhar fret
 
 O acesso ao aplicativo é restrito a pessoas autorizadas. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
 
+## Uso pelo celular
+
+Abra o mesmo endereço no navegador ou use o [aplicativo Android](android/README.md) da FAEG. Em telas de até 740 px, toque em **Etapas** para navegar. A barra sob o título indica a posição na ficha. Em Relatórios e Cadastros, as abas ficam em linhas. Deslize as tabelas para ver outras colunas.
+
+O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa retomar. Após uma queda de conexão, confira se o registro já foi gravado antes de repetir a ação.
+
 ## Como o sistema acompanha uma viagem
 
 - **Fretes e ciclos.** Cada frete recebe um código interno `V` e uma identificação comercial `FV`. Vários fretes podem compartilhar uma saída do mesmo ciclo. O fechamento contabiliza uma única vez a distância percorrida e as despesas compartilhadas.

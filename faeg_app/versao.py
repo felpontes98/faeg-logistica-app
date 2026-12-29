@@ -9,7 +9,8 @@ def identificacao():
     raiz = Path(__file__).resolve().parents[1]
     arquivos = [raiz / nome for nome in ("app.py", "requirements.txt", ".streamlit/config.toml",
                                          "assets/faeg_styles.html", "assets/logo_faeg.png",
-                                         "assets/montserrat-latin.woff2", "assets/formatacao.js")]
+                                         "assets/montserrat-latin.woff2", "assets/formatacao.js",
+                                         "assets/celular.js")]
     for pasta in ("faeg_app", "views", "database"):
         arquivos.extend(sorted((raiz / pasta).rglob("*.py"), key=lambda p: p.as_posix()))
     codigo = sha256()
@@ -20,4 +21,4 @@ def identificacao():
             if arquivo.suffix not in {".png", ".woff2"}:
                 dados = dados.replace(b"\r\n", b"\n")
             codigo.update(sha256(dados).digest())
-    return "F03 · v1.1.0 · " + codigo.hexdigest()[:12]
+    return "F03 · v1.2.0 · " + codigo.hexdigest()[:12]

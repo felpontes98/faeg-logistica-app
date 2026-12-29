@@ -21,6 +21,15 @@ env/
 .streamlit/secrets.*.toml
 *.pem
 *.key
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.dpapi
+local.properties
+.gradle/
 
 # Bancos, backups e exportações locais
 *.sqlite

@@ -19,6 +19,15 @@ def focar_etapa(numero):
           let tentativas = 0;
           const focar = () => {
             const painel = document.querySelector('.st-key-etapa_frete_%d');
+            if (painel && matchMedia("(max-width: 740px) and (pointer: coarse)").matches) {
+              const titulo = painel.querySelector(".tab-title");
+              if (titulo) {
+                titulo.tabIndex = -1;
+                titulo.focus({preventScroll: true});
+                document.querySelector('[data-testid=stMain]')?.scrollTo({top: 0});
+                return;
+              }
+            }
             const primeiroVisivel = seletor => painel && [...painel.querySelectorAll(seletor)]
               .find(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
                 && !el.closest('[inert],[aria-hidden="true"],[aria-disabled="true"]'));

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FAEG Logística</string>
+    <string name="falha">Não foi possível abrir o sistema. Instale ou habilite um navegador compatível com HTTPS e tente novamente.</string>
+    <string name="tentar">Tentar novamente</string>
+    <string name="fechar">Fechar</string>
+    <color name="navy">#0D263C</color>
+    <style name="TemaFAEG" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#B73713</item>
+        <item name="android:windowBackground">@color/navy</item>
+        <item name="android:statusBarColor">@color/navy</item>
+        <item name="android:navigationBarColor">@color/navy</item>
+    </style>
+</resources>
