@@ -83,6 +83,7 @@ def atribuir_despesa_veiculo(
             id_viagem=id_destino,
             tipo_despesa=origem.tipo_despesa,
             descricao_detalhe=origem.descricao_detalhe,
+            referencia_comprovante=origem.referencia_comprovante,
             data_despesa=origem.data_despesa,
             valor_total=origem.valor_total,
         ).first()
@@ -116,6 +117,7 @@ def atribuir_despesa_veiculo(
             id_ciclo=id_destino,
             tipo_despesa=origem.tipo_despesa,
             descricao_detalhe=origem.descricao_detalhe,
+            referencia_comprovante=origem.referencia_comprovante,
             data_despesa=origem.data_despesa,
             valor_total=origem.valor_total,
             cancelado=False,

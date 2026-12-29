@@ -4,6 +4,9 @@ As regras operacionais e financeiras são utilizadas pelas etapas da interface.
 """
 
 from html import escape
+from copy import deepcopy
+
+from faeg_app import conferencia
 import re
 from datetime import date
 
@@ -262,17 +265,22 @@ _WIDGETS_PREVISAO_FINANCEIRA = {
 }
 
 
+def _valor_previsao(campo):
+    valor = to_float(get_campo(campo, 0.0))
+    return min(100.0, max(0.0, valor)) if campo.startswith("perc_") else valor
+
+
 def inicializar_widgets_previsao_financeira():
     """Ao abrir a Etapa 4, recupera os valores da viagem sem sobrescrever edições."""
     for chave_widget, chave_campo in _WIDGETS_PREVISAO_FINANCEIRA.items():
         if chave_widget not in st.session_state:
-            st.session_state[chave_widget] = to_float(get_campo(chave_campo, 0.0))
+            st.session_state[chave_widget] = _valor_previsao(chave_campo)
 
 
 def sincronizar_widgets_previsao_financeira():
     """Atualiza os campos visíveis antes do rerun do Streamlit, inclusive os correlatos."""
     for chave_widget, chave_campo in _WIDGETS_PREVISAO_FINANCEIRA.items():
-        st.session_state[chave_widget] = to_float(get_campo(chave_campo, 0.0))
+        st.session_state[chave_widget] = _valor_previsao(chave_campo)
 
 
 def on_valor_negociado_change():
@@ -281,9 +289,11 @@ def on_valor_negociado_change():
     p_adi = to_float(get_campo("perc_adiant", 0.0))
     p_sal = to_float(get_campo("perc_saldo", 0.0))
     if neg > 0:
-        if p_adi > 0:
+        if p_adi > 0 or p_sal == 100:
             st.session_state["form_data"]["valor_adiant"] = round(neg * (p_adi / 100.0), 2)
-        if p_sal > 0:
+        if round(p_sal + p_adi, 2) == 100:
+            st.session_state["form_data"]["valor_saldo"] = round(neg - get_campo("valor_adiant", 0), 2)
+        elif p_sal > 0:
             st.session_state["form_data"]["valor_saldo"] = round(neg * (p_sal / 100.0), 2)
         sincronizar_widgets_previsao_financeira()
 
@@ -577,6 +587,7 @@ def carregar_todas_despesas_ciclo():
                 "id_fornecedor": d.id_fornecedor,
                 "tipo_despesa": d.tipo_despesa,
                 "descricao_detalhe": d.descricao_detalhe,
+                "referencia_comprovante": d.referencia_comprovante,
                 "quantidade": float(d.quantidade),
                 "valor_unitario": float(d.valor_unitario),
                 "valor_total": float(d.valor_total),
@@ -603,6 +614,7 @@ def carregar_todas_despesas_veiculo():
                 "id_fornecedor": d.id_fornecedor,
                 "tipo_despesa": d.tipo_despesa,
                 "descricao_detalhe": d.descricao_detalhe,
+                "referencia_comprovante": d.referencia_comprovante,
                 "quantidade": float(d.quantidade),
                 "valor_unitario": float(d.valor_unitario),
                 "valor_total": float(d.valor_total),
@@ -700,6 +712,7 @@ def carregar_todas_viagens_consulta():
                     "Data do cancelamento": d.data_cancelamento,
                     "Tipo Despesa": d.tipo_despesa,
                     "Descrição": d.descricao_detalhe or "-",
+                    "Comprovante": d.referencia_comprovante or "-",
                     "Fornecedor": d.fornecedor.nome_fantasia if d.fornecedor else "Não informado",
                     "Quantidade": to_float(d.quantidade),
                     "Valor Unitário (R$)": to_float(d.valor_unitario),
@@ -786,6 +799,10 @@ def carregar_todas_viagens_consulta():
                     "data_coleta": vg.data_coleta,
                     "data_entrega": vg.data_entrega,
                     "cliente": cli.razao_social if cli else "-",
+                    "id_cliente": cli.id_cliente if cli else None,
+                    "data_operacao": vg.data_operacao,
+                    "alerta_historico": conferencia.diferencas(vg, cli, col, ent),
+                    "justificativa_semelhanca": vg.justificativa_semelhanca,
                     "cliente_fantasia": (cli.nome_fantasia or "") if cli else "",
                     "motorista": mot.nome_completo if mot else "-",
                     "veiculo": f"{vei.descricao_marca} ({fmt.placa(vei.placa)})" if vei else "-",
@@ -847,6 +864,7 @@ def carregar_despesas_viagem(id_viagem):
                 "id_fornecedor": d.id_fornecedor,
                 "tipo_despesa": d.tipo_despesa,
                 "descricao_detalhe": d.descricao_detalhe,
+                "referencia_comprovante": d.referencia_comprovante,
                 "quantidade": d.quantidade,
                 "valor_unitario": d.valor_unitario,
                 "valor_total": d.valor_total,
@@ -918,7 +936,55 @@ def _mudar_aba_callback(nova_aba):
     st.session_state["menu_operacional_radio"] = nova_aba
 
 
+def _conteudo_ficha(estado):
+    form = {k: v for k, v in estado.get("form_data", {}).items()
+            if not k.startswith("_") and v not in (None, "", False)}
+    return form, estado.get("despesas_temp", []), estado.get("saidas_provisorias", [])
+
+
+def memorizar_ficha(estado):
+    estado["_ficha_guardada"] = deepcopy(_conteudo_ficha(estado))
+    estado.pop("_troca_pendente", None)
+
+
+def ha_edicao(estado):
+    return bool(estado.get("edicao_despesa")) or _conteudo_ficha(estado) != estado.get("_ficha_guardada")
+
+
 def _abrir_viagem_para_edicao(id_v, destino_aba):
+    estado = st.session_state
+    if ha_edicao(estado):
+        estado["_troca_pendente"] = (id_v, destino_aba)
+        return
+    _trocar_ficha(id_v, destino_aba)
+
+
+def resolver_troca(acao):
+    estado = st.session_state
+    alvo = estado.get("_troca_pendente")
+    if not alvo:
+        return
+    if acao == "continuar":
+        estado.pop("_troca_pendente")
+        return
+    if acao == "guardar" and not estado.get("viagem_ativa_id") and not estado.get("edicao_despesa"):
+        from faeg_app.rascunhos_ui import salvar_rascunho_ativo
+        if not salvar_rascunho_ativo():
+            return
+    elif acao != "descartar":
+        return
+    estado.pop("_troca_pendente", None)
+    if alvo[0] == "rascunho":
+        from faeg_app.rascunhos_ui import retomar_rascunho
+        retomar_rascunho(alvo[1])
+    else:
+        _trocar_ficha(*alvo)
+
+
+def _trocar_ficha(id_v, destino_aba):
+    if not id_v:
+        _iniciar_nova_viagem()
+        return
     st.session_state.pop("edicao_despesa", None)
     st.session_state["viagem_ativa_id"] = id_v
     st.session_state["loaded_viagem_id"] = None
@@ -1059,7 +1125,10 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                     "id_frete": vg.id_frete_externo or "",
                     "execucao_coleta": vg.execucao_coleta,
                     "saida_coleta_ref": f"s:{vg.id_saida_coleta}" if vg.id_saida_coleta else "",
-                    "data_op": vg.data_criacao.date() if vg.data_criacao else date.today(),
+                    "data_op": vg.data_operacao,
+                    "_data_op_salva": bool(vg.data_operacao),
+                    "_cli_salvo": cli.id_cliente if cli else 0,
+                    "_valor_salvo": to_float(fin.valor_negociado_total) if fin else 0.0,
                     "ciclo_nome": ciclo_exib,
                     "tipo_viagem": tipo_vg_db,
                     "tipo_frete": tipo_fr_db,
@@ -1109,6 +1178,7 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
         st.session_state["despesas_temp"] = []
 
     st.session_state["loaded_viagem_id"] = id_viagem_escolhida
+    memorizar_ficha(st.session_state)
 
 
 def preencher_financeiro_do_frete(financeiro, id_cliente):
@@ -1384,27 +1454,39 @@ def _avisar_vinculos(campos):
     st.error(f"Confira os vínculos antes de concluir. Faltam {nomes}." + _orientacao_rascunho())
 
 
-def _conferir_novo_frete(db, viagem, ciclo, cliente, valor, confirmacao):
+def _conferir_novo_frete(db, viagem, ciclo, cliente, valor, confirmacao, justificativa):
     """Mesmo trajeto e valor podem ser legítimos. Vincular o aceite à proposta e aos IDs vistos."""
     from faeg_app.recebimentos import centavos
+    from database.comparacao import documentos, texto
     campos = ("id_motorista", "id_veiculo", "id_local_coleta", "id_local_entrega",
-              "data_coleta", "data_entrega", "tipo_material", "cte_numero", "nfe_carga")
+              "data_coleta", "data_entrega")
     criterios = {campo: getattr(viagem, campo) for campo in campos}
     anteriores = (db.query(Viagem).filter_by(**criterios)
                   .join(FreteFinanceiro, FreteFinanceiro.id_viagem == Viagem.id_viagem)
                   .filter(FreteFinanceiro.id_cliente == cliente,
                           FreteFinanceiro.valor_negociado_total == valor))
-    if not viagem.data_coleta:
-        anteriores = anteriores.join(Viagem.ciclo).filter(CicloOperacional.data_abertura == ciclo.data_abertura)
-    ids = tuple((v.id_viagem, v.codigo_viagem) for v in anteriores.order_by(Viagem.id_viagem))
+    docs, material = documentos(viagem), texto(viagem.tipo_material)
+
+    def semelhante(outro):
+        if not viagem.data_coleta and (outro.data_operacao or outro.ciclo.data_abertura) != viagem.data_operacao:
+            return False
+        encontrados = documentos(outro)
+        return (any(set(a).intersection(b) for a, b in zip(docs, encontrados))
+                or (material == texto(outro.tipo_material)
+                    and (not any(docs) or not any(encontrados))))
+
+    ids = tuple((v.id_viagem, v.codigo_viagem) for v in anteriores.order_by(Viagem.id_viagem)
+                if semelhante(v))
     if ids:
-        proposta = (tuple(criterios.items()), cliente, centavos(valor), ciclo.data_abertura, ids)
-        if confirmacao != proposta:
+        proposta = (tuple(criterios.items()), material, docs, cliente, centavos(valor), viagem.data_operacao, ids)
+        motivo = (justificativa or "").strip()
+        if confirmacao != proposta or not texto(motivo) or len(motivo) > 200:
             st.session_state["_rever_novo_frete"] = proposta
-            raise Conflito("Há frete semelhante. Confira os registros antes de criar outra viagem.")
+            raise Conflito("Há frete semelhante. Confira os registros e justifique a nova viagem.")
+        viagem.justificativa_semelhanca = motivo
 
 
-def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
+def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, justificativa=""):
     st.session_state.pop("_rever_novo_frete", None)
     st.session_state.pop("_rever_contrato", None)
     mot_id = get_campo("mot_id", 0)
@@ -1461,6 +1543,12 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
     erros_agenda = [a.texto for a in agenda.validar(form) if a.bloqueia]
     if erros_agenda:
         st.error(" ".join(erros_agenda))
+        return
+    if not form.get("data_op") and (not id_viagem_atual or form.get("_data_op_salva")):
+        st.error("Informe a data da operação na etapa 1." + _orientacao_rascunho())
+        return
+    if form.get("status_viagem") != "Cancelada" and (erro := conferencia.erro_previsao(form)):
+        st.error("Etapa 4 · " + erro + _orientacao_rascunho())
         return
     horarios = agenda.para_viagem(form)
 
@@ -1601,8 +1689,10 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
                     odometro_final=odo_fin,
                     km_real_rodado=km_real,
                 )
+                vg.data_operacao = form.get("data_op")
+                conferencia.registrar_referencia(session, vg, cli_id)
                 _conferir_novo_frete(session, vg, ciclo, cli_id,
-                                      to_float(get_campo("valor_negociado", 0.0)), confirmacao)
+                                      to_float(get_campo("valor_negociado", 0.0)), confirmacao, justificativa)
                 session.add(vg)
                 session.flush()
 
@@ -1627,6 +1717,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
                 if ref_provisoria:
                     vg.id_saida_coleta = ids_saidas_criadas[id_saida_vinculada]
                     session.flush()
+                conferencia.conferir_fechamento(session, vg, form)
                 if rascunho_id:
                     session.delete(salvo)
                 confirmar(session, st.session_state, rascunho_ativo_id=None, _base_rascunho=None,
@@ -1766,6 +1857,9 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
                         session.add(financeiro_frete)
                     if financeiro_frete is not None:
                         preencher_financeiro_do_frete(financeiro_frete, cli_id)
+                    vg.data_operacao = form.get("data_op")
+                    conferencia.registrar_referencia(session, vg, cli_id)
+                    conferencia.conferir_fechamento(session, vg, form)
                     confirmar(session, st.session_state, loaded_viagem_id=None)
                     carregar_listas_base.clear()
                     carregar_despesas_viagem.clear()

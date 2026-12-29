@@ -76,10 +76,10 @@ def test_preserva_diferencas_reais(a, b):
 
 @pytest.mark.parametrize("tipo,campos,existente,ficha", [
     ("Cliente", dict(cnpj_cpf="00000000000000"), dict(cnpj_cpf="00.000.000/0000-00"), "id_cliente"),
-    ("Motorista", dict(cpf="00000000000", cnh_numero="9"), dict(cpf="000.000.000-00"), "id_motorista"),
-    ("Motorista", dict(cpf="123", cnh_numero="TESTE9"), dict(cnh_numero="Teste-9"), "id_motorista"),
+    ("Motorista", dict(cpf="00000000000", cnh_numero="00000000009"), dict(cpf="000.000.000-00"), "id_motorista"),
+    ("Motorista", dict(cpf="12345678901", cnh_numero="00000000009"), dict(cnh_numero="000000000-09"), "id_motorista"),
     ("Veiculo", dict(placa="fic0007", renavam=""), dict(placa="FIC-0007"), "id_veiculo"),
-    ("Veiculo", dict(placa="fic0008", renavam="0009"), dict(renavam="00-09"), "id_veiculo"),
+    ("Veiculo", dict(placa="fic0008", renavam="00000000009"), dict(renavam="000000000-09"), "id_veiculo"),
     ("Fornecedor", dict(cnpj="00000000000000"), dict(cnpj="00.000.000/0000-00"), "id_fornecedor"),
 ])
 def test_inclusao_e_edicao(tipo, campos, existente, ficha):

@@ -212,4 +212,8 @@ def render(ctx):
             key=f"prev_tipo_{vei_sel}",
         )
 
+    from faeg_app.conferencia_ui import frota
+    if ctx.viagem_sel_id and not get_campo("data_op"):
+        st.caption("Data de operação ausente no histórico. A criação e a abertura do ciclo são independentes.")
+    frota(ctx)
     render_navegacao_rodape(0, MENU_ITENS)

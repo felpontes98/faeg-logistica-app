@@ -43,11 +43,13 @@ def render(ctx):
 
     # Somente conferência: o cadastro das saídas ocorre na Etapa 2.
     resumo_saidas_atual = None
+    ciclo_id = None
     if viagem_sel_id:
         from database.saidas_operacionais import consultar_saidas, resumo_saidas
         with SessionLocal() as db:
             operacao = db.get(Viagem, viagem_sel_id)
             if operacao and operacao.id_ciclo:
+                ciclo_id = operacao.id_ciclo
                 registros = consultar_saidas(db, operacao.id_ciclo)
                 if registros:
                     resumo_saidas_atual = resumo_saidas(registros)
@@ -67,6 +69,7 @@ def render(ctx):
             except ValueError as exc:
                 st.warning(str(exc))
                 ciclo = None
+            ciclo_id = ciclo.id_ciclo if ciclo else None
             registros = consultar_saidas(db, ciclo.id_ciclo) if ciclo else []
             for i, saida in enumerate(st.session_state.get("saidas_provisorias", []), 1):
                 registros.append(SimpleNamespace(**saida, id_saida=f"provisória {i}", trechos=[]))
@@ -81,6 +84,8 @@ def render(ctx):
         key="w_status_viagem", on_change=sync_campo, disabled=get_campo("_cancelada_salva", False),
         args=("w_status_viagem", "status_viagem"),
     )
+    from faeg_app.conferencia_ui import fechamento
+    fechamento(ctx, resumo_saidas_atual, ciclo_id)
     cancelada = status_atual == "Cancelada" or get_campo("_cancelada_salva", False)
     if cancelada:
         motivo = get_campo("motivo_cancelamento", "")

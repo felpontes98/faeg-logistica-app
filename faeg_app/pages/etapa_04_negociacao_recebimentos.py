@@ -181,6 +181,9 @@ def render(ctx):
             on_change=on_val_saldo_change,
         )
 
+    from faeg_app.conferencia import erro_previsao
+    if aviso := erro_previsao(st.session_state["form_data"]):
+        st.warning(aviso + " Uma previsão incompleta pode ser guardada no rascunho.")
     total_previsto_now = to_float(get_campo("valor_adiant", 0.0)) + to_float(get_campo("valor_saldo", 0.0))
     st.markdown(
         f"""

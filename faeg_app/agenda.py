@@ -89,8 +89,9 @@ def _sequencia(form):
             campos = [f"hora_plan_{sufixo}", f"hora_real_{sufixo}"]
             if etapa == 6:
                 campos.extend(("janela_entrega_inicio", "janela_entrega_fim"))
-            if data is None and any(form.get(c) is not None for c in campos):
-                yield Alerta("sem_data", etapa, f"Informe a data de {nome} para conferir a sequência.")
+            conclusao = form.get("status_viagem") == "Concluída"
+            if data is None and (conclusao or any(form.get(c) is not None for c in campos)):
+                yield Alerta("sem_data", etapa, f"Informe a data de {nome} para conferir a sequência.", conclusao)
         return
     if entrega < coleta:
         yield Alerta("datas", 6, f"A entrega em {entrega:%d/%m/%Y} é anterior à coleta em "

@@ -13,7 +13,10 @@ def resumo_lateral(ctx, aba, menu):
     if not alertas:
         return
     if any(a.bloqueia for a in alertas):
-        st.error("Corrija os horários antes de concluir.")
+        if any(a.codigo == "sem_data" and a.bloqueia for a in alertas):
+            st.error("Informe as datas de coleta e entrega antes de concluir.")
+        else:
+            st.error("Corrija os horários antes de concluir.")
     else:
         st.warning("Há horários para conferir.")
     for etapa, nome in ((5, "coleta"), (6, "entrega")):

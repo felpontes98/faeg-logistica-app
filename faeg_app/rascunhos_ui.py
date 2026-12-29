@@ -43,7 +43,10 @@ def salvar_rascunho_ativo():
             )
             confirmar(db, st.session_state, rascunho_ativo_id=rid,
                       _base_rascunho=versao(db.get(RascunhoViagem, rid)))
+        from faeg_app.core import memorizar_ficha
+        memorizar_ficha(st.session_state)
         st.toast("Rascunho salvo. Você poderá retomá-lo depois.", icon="✅")
+        return True
     except ValueError as erro:
         st.warning(str(erro))
     except Exception:
@@ -78,7 +81,17 @@ def retomar_rascunho(id_rascunho):
     st.session_state["rascunho_ativo_id"] = int(id_rascunho)
     st.session_state["viagem_ativa_id"] = 0
     st.session_state["loaded_viagem_id"] = 0
+    from faeg_app.core import memorizar_ficha
+    memorizar_ficha(st.session_state)
     st.session_state["menu_operacional_radio"] = "1. Frota FAEG"
+
+
+def _pedir_retomada(codigo):
+    from faeg_app.core import ha_edicao
+    if ha_edicao(st.session_state):
+        st.session_state["_troca_pendente"] = ("rascunho", codigo)
+    else:
+        retomar_rascunho(codigo)
 
 
 def controles_rascunho(viagem_id):
@@ -92,4 +105,4 @@ def controles_rascunho(viagem_id):
     if opcoes:
         with st.expander(f"Retomar rascunho ({len(opcoes)})"):
             selecionado = st.selectbox("Rascunho salvo", list(opcoes), format_func=opcoes.get, key="faeg_rascunho_selecionado")
-            st.button("Retomar preenchimento", width="stretch", on_click=retomar_rascunho, args=(selecionado,))
+            st.button("Retomar preenchimento", width="stretch", on_click=_pedir_retomada, args=(selecionado,))

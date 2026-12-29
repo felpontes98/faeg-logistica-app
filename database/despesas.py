@@ -7,6 +7,8 @@ from typing import NamedTuple
 
 from sqlalchemy import inspect
 
+from database.comparacao import identificador, mesma_evidencia
+
 from database.conferencia_duplicidades import COMBUSTIVEIS, procurar_semelhancas_cruzadas
 from database.models import (
     Abastecimento, CicloDespesa, CicloOperacional, DespesaEdicao, Fornecedor,
@@ -28,7 +30,7 @@ VINCULOS = {
 }
 CAMPOS_FINANCEIROS = (
     "tipo_despesa", "descricao_detalhe", "data_despesa", "id_fornecedor",
-    "quantidade", "valor_unitario", "valor_total",
+    "quantidade", "valor_unitario", "valor_total", "referencia_comprovante",
 )
 
 
@@ -64,7 +66,10 @@ def validar_dados(dados, anteriores=None):
     odometro = dados.get("odometro_abastecimento")
     if odometro is not None and not 0 <= odometro <= 2147483647:
         raise ValueError("Confira a leitura do odômetro.")
-    return {**dados, "quantidade": qtd, "valor_unitario": preco, "valor_total": total,
+    referencia = (dados.get("referencia_comprovante") or "").strip()
+    if len(referencia) > 120 or (referencia and not identificador(referencia)):
+        raise ValueError("Confira a referência do comprovante.")
+    return {**dados, "referencia_comprovante": referencia or None, "quantidade": qtd, "valor_unitario": preco, "valor_total": total,
             "odometro_abastecimento": (odometro or None) if combustivel else None,
             "id_veiculo_abast": dados.get("id_veiculo_abast") if combustivel else None}
 
@@ -201,14 +206,14 @@ def _verificar_repeticao(session, tipo, id_titular, dados, atual=None):
         if dados["tipo_despesa"] in COMBUSTIVEIS:
             filtros["odometro_abastecimento"] = dados.get("odometro_abastecimento")
         else:
-            filtros.update(id_fornecedor=dados.get("id_fornecedor"), descricao_detalhe=dados["descricao_detalhe"])
-    else:
-        filtros["descricao_detalhe"] = dados["descricao_detalhe"]
+            filtros["id_fornecedor"] = dados.get("id_fornecedor")
     consulta = session.query(vinculo.modelo).filter_by(**filtros)
     if atual is not None:
         chave = inspect(vinculo.modelo).primary_key[0]
         consulta = consulta.filter(chave != inspect(atual).identity[0])
-    if consulta.first() is not None:
+    if any((tipo == "Frete" and dados["tipo_despesa"] in COMBUSTIVEIS) or mesma_evidencia(
+            {"descricao_detalhe": item.descricao_detalhe,
+             "referencia_comprovante": item.referencia_comprovante}, dados) for item in consulta):
         raise ValueError("Já existe uma despesa com estes dados no destino. Confira o comprovante.")
 
 
@@ -273,7 +278,7 @@ def consultar_edicoes(session, limite=None):
     linhas = []
     rotulos = dict(zip((*CAMPOS_FINANCEIROS, "id_veiculo_abast", "odometro_abastecimento"),
                        ("Categoria", "Descrição", "Data", "Fornecedor (ID)", "Quantidade", "Preço unitário",
-                        "Total", "Veículo abastecido (ID)", "Odômetro")))
+                        "Total", "Comprovante", "Veículo abastecido (ID)", "Odômetro")))
     for edicao in consulta:
         data = edicao.data_edicao
         if data.tzinfo:
@@ -322,8 +327,9 @@ def atualizar_rascunho(despesas, dados, *, indice=None, anterior=None):
     if dados["tipo_despesa"] in COMBUSTIVEIS:
         campos.extend(("odometro_abastecimento", "id_veiculo_abast"))
     else:
-        campos.extend(("descricao_detalhe", "id_fornecedor"))
+        campos.append("id_fornecedor")
     if any(i != indice and all(item.get(k) == dados.get(k) for k in campos)
+           and (dados["tipo_despesa"] in COMBUSTIVEIS or mesma_evidencia(item, dados))
            for i, item in enumerate(despesas)):
         raise ValueError("Esta despesa já está no rascunho.")
     if indice is None:

@@ -107,6 +107,10 @@ def _campos(padrao, prefixo, versao, fornecedores, veiculos, veiculo_fixo):
                         key=f"{prefixo}_tipo")
     descricao = c2.text_input("Descrição / local", value=padrao.get("descricao_detalhe") or "",
                               max_chars=200, key=f"{prefixo}_desc_{versao}")
+    referencia = st.text_input("Referência do comprovante (opcional)",
+                               value=padrao.get("referencia_comprovante") or "",
+                               help="Para despesas iguais, informe um número de recibo ou de passagem distinto em cada uma.",
+                               max_chars=120, key=f"{prefixo}_ref_{versao}")
     opcoes = {0: "Não informado", **{f["id_fornecedor"]: f["nome_fantasia"] for f in fornecedores}}
     if padrao.get("id_fornecedor"):
         opcoes.setdefault(padrao["id_fornecedor"], f"Fornecedor #{padrao['id_fornecedor']}")
@@ -143,7 +147,8 @@ def _campos(padrao, prefixo, versao, fornecedores, veiculos, veiculo_fixo):
                          key=f"{prefixo}_data_unica")
     qtd, preco, total = valores_despesa(qtd, preco, combustivel, padrao)
     st.markdown(f"**Total do lançamento · {fmt_brl(total)}**")
-    return {"tipo_despesa": tipo, "descricao_detalhe": descricao.strip() or (None if padrao and not padrao.get("descricao_detalhe") else tipo),
+    return {"tipo_despesa": tipo, "referencia_comprovante": referencia.strip() or None,
+            "descricao_detalhe": descricao.strip() or (None if padrao and not padrao.get("descricao_detalhe") else tipo),
             "data_despesa": data, "id_fornecedor": fornecedor or None,
             "quantidade": qtd, "valor_unitario": preco, "valor_total": total,
             "id_veiculo_abast": placa, "odometro_abastecimento": odometro}

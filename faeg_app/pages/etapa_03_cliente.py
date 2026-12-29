@@ -40,6 +40,8 @@ def render(ctx):
         key="w_cli_id",
         on_change=alterar_cliente,
     )
+    from faeg_app.conferencia_ui import contratante
+    contratante(ctx, cli_sel)
     cli_obj = next((c for c in clientes_db if c["id_cliente"] == cli_sel), None)
 
     # Mesmo desenho das Etapas 5 e 6: cada dado cadastral em seu campo.

@@ -404,8 +404,12 @@ def test_novo_frete_igual_exige_aceite_da_lista_atual(fabrica, monkeypatch):
     with fabrica() as db:
         assert db.query(Viagem).count() == db.query(CicloOperacional).count() == 2
     core.salvar_viagem_completa(0, [], confirmacao=proposta)
+    assert tela.session_state["_rever_novo_frete"] == proposta
+    core.salvar_viagem_completa(0, [], confirmacao=proposta, justificativa="Outra remessa")
+    with fabrica() as db:
+        assert db.query(Viagem).filter_by(justificativa_semelhanca="Outra remessa").count() == 1
     tela.session_state = copia
-    core.salvar_viagem_completa(0, [], confirmacao=proposta)
+    core.salvar_viagem_completa(0, [], confirmacao=proposta, justificativa="Outra remessa")
     assert tela.session_state["_rever_novo_frete"] != proposta
     with fabrica() as db:
         assert db.query(Viagem).count() == db.query(CicloOperacional).count() == 3

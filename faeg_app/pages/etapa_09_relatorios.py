@@ -28,7 +28,7 @@ from faeg_app.core import (
     to_int,
 )
 from faeg_app.reporting import gerar_excel_base_completa, gerar_pdf_relatorio, gerar_pdf_relatorio_consolidado
-from faeg_app.filtros import FiltrosPainel, clientes_sem_margem, rotulo_cliente, situacao_financeira
+from faeg_app.filtros import chave_cliente, nome_cliente, FiltrosPainel, clientes_sem_margem, rotulo_cliente, situacao_financeira
 
 
 def render(ctx):
@@ -237,20 +237,19 @@ def render(ctx):
                     key="bi_filtro_tipo",
                 )
             with fg3:
-                clientes_bi_ops = [None] + sorted(
-                    list({v["cliente"] for v in todas_vg_exp if v["cliente"] and v["cliente"] != "-"})
-                )
+                nomes = {chave_cliente(v): nome_cliente(v) for v in todas_vg_exp if v.get("id_cliente")}
+                clientes_bi_ops = [None] + sorted(nomes, key=lambda k: nomes[k].split(" · ", 1)[-1].casefold())
                 bi_cliente = st.selectbox(
                     "CLIENTE CONTRATANTE",
                     clientes_bi_ops,
-                    format_func=rotulo_cliente,
+                    format_func=lambda k: nomes.get(k, rotulo_cliente(k)),
                     key="bi_filtro_cliente",
                 )
 
             filtro_financeiro = st.selectbox(
                 "Situação financeira", ["Todas"] + sorted({situacao_financeira(v) for v in todas_vg_exp}),
                 key="bi_financeiro")
-            filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro)
+            filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro, nomes.get(bi_cliente))
             vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
             st.text(filtros.descricao)
             cancelados = [v for v in vg_bi_filtradas if v.get("status") == "Cancelada"]
@@ -336,8 +335,9 @@ def render(ctx):
             ranking_cli_lista = []
             if vg_bi_filtradas:
                 df_bi_vg = pd.DataFrame(vg_bi_filtradas)
+                df_bi_vg["chave"] = [chave_cliente(v) for v in vg_bi_filtradas]
                 grp_cli = (
-                    df_bi_vg.groupby("cliente", as_index=False)
+                    df_bi_vg.groupby("chave", as_index=False, sort=False)
                     .agg(
                         viagens=("id_viagem", "count"),
                         receita=("receita_base", "sum"),
@@ -353,11 +353,11 @@ def render(ctx):
                 for _, row_c in grp_cli.iterrows():
                     mg_c = (
                         (row_c["resultado"] / row_c["receita"]) * 100.0
-                        if row_c["receita"] > 0 and row_c["cliente"] not in sem_margem else None
+                        if row_c["receita"] > 0 and row_c["chave"] not in sem_margem else None
                     )
                     ranking_cli_lista.append(
                         {
-                            "cliente": row_c["cliente"],
+                            "cliente": nomes.get(row_c["chave"], str(row_c["chave"])),
                             "viagens": int(row_c["viagens"]),
                             "receita": float(row_c["receita"]),
                             "recebido": float(row_c["recebido"]),
@@ -553,7 +553,8 @@ def render(ctx):
                     {
                         "ID Frete": f["id_frete"],
                         "Código Viagem": f["codigo_viagem"],
-                        "Cliente": f["cliente"],
+                        "Cliente": nome_cliente(f),
+                        "Conferência cadastral": f.get("alerta_historico") or "-",
                         "Negociado Considerado (R$)": to_float(f["negociado_considerado"]),
                         "Recebido de Fato (R$)": to_float(f["total_recebido"]),
                         "Despesas (R$)": to_float(f["total_despesas"]),

@@ -6,11 +6,16 @@ import streamlit as st
 from faeg_app.core import (
     calcular_proximo_codigo_viagem, carregar_recebimentos_viagem,
     formatar_rota_exibicao, get_campo, salvar_viagem_completa,
-    situacao_financeira_por_recebimentos, _iniciar_nova_viagem,
+    situacao_financeira_por_recebimentos,
 )
 from faeg_app.reporting import carregar_logo_base64
 from faeg_app import peso, rotas
 from faeg_app.agenda_ui import resumo_lateral
+
+
+def _pedir_nova_viagem():
+    from faeg_app.core import _abrir_viagem_para_edicao
+    _abrir_viagem_para_edicao(0, "1. Frota FAEG")
 
 
 def render_sidebar(ctx):
@@ -52,7 +57,7 @@ def render_sidebar(ctx):
                 "＋ Iniciar nova viagem",
                 type="secondary",
                 width="stretch",
-                on_click=_iniciar_nova_viagem,
+                on_click=_pedir_nova_viagem,
             )
 
         MENU_ITENS = [
@@ -78,6 +83,9 @@ def render_sidebar(ctx):
         st.markdown('<div class="sidebar-separator"></div>', unsafe_allow_html=True)
 
         from faeg_app.rascunhos_ui import controles_rascunho
+        from faeg_app.conferencia_ui import confirmar_troca
+        if aba_ativa != MENU_ITENS[9]:
+            confirmar_troca()
         controles_rascunho(viagem_sel_id)
 
         form = st.session_state["form_data"]
@@ -110,8 +118,11 @@ def render_sidebar(ctx):
         if not viagem_sel_id and proposta:
             codigos = ", ".join(codigo or str(i) for i, codigo in proposta[-1])
             st.caption(f"Confira o contratante, o percurso e o valor nos fretes {codigos}.")
-            if st.button("Conferi e quero salvar outro frete", key="confirmar_frete_distinto"):
-                salvar_viagem_completa(0, viagens_db, confirmacao=proposta)
+            motivo = st.text_input("Por que este frete é distinto?", max_chars=200,
+                                   key=f"justificar_frete_{hash(proposta)}")
+            if st.button("Conferi e quero salvar outro frete", key="confirmar_frete_distinto",
+                         disabled=not motivo.strip()):
+                salvar_viagem_completa(0, viagens_db, confirmacao=proposta, justificativa=motivo)
         from faeg_app.versao import identificacao
         st.caption(identificacao())
 

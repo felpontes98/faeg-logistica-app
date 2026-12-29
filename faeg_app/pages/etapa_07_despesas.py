@@ -82,6 +82,7 @@ def render(ctx):
                 "id_despesa": None,
                 "destino": "Ciclo" if d.get("destino_temp") == "ciclo" else "Frete",
                 "tipo_despesa": d["tipo_despesa"],
+                "referencia_comprovante": d.get("referencia_comprovante"),
                 "descricao_detalhe": d["descricao_detalhe"],
                 "fornecedor": forn_map.get(d["id_fornecedor"], "Não informado"),
                 "quantidade": to_float(d["quantidade"]),
@@ -99,6 +100,7 @@ def render(ctx):
                 "idx": idx,
                 "id_despesa": d["id_despesa"],
                 "tipo_despesa": d["tipo_despesa"],
+                "referencia_comprovante": d.get("referencia_comprovante"),
                 "descricao_detalhe": d["descricao_detalhe"] or "-",
                 "fornecedor": forn_map.get(d["id_fornecedor"], "Não informado"),
                 "quantidade": to_float(d["quantidade"]),
@@ -122,6 +124,8 @@ def render(ctx):
                 unsafe_allow_html=True,
             )
             col_t2.markdown(f"{item['descricao_detalhe']}")
+            if item.get("referencia_comprovante"):
+                col_t2.text("Comp. " + item["referencia_comprovante"])
             if item.get("data_despesa"):
                 data_tipo_rotulo = "Data do abastecimento" if item["tipo_despesa"] in {"Posto de Combustível", "Abast. ARLA"} else "Data da despesa"
                 col_t2.caption(f"{data_tipo_rotulo}: {item['data_despesa'].strftime('%d/%m/%Y')}")
@@ -206,6 +210,7 @@ def render(ctx):
                         {
                             "Data": d["data_despesa"].strftime("%d/%m/%Y"),
                             "Tipo": d["tipo_despesa"],
+                            "Comprovante": d.get("referencia_comprovante") or "-",
                             "Descrição": d["descricao_detalhe"] or "-",
                             "Valor (R$)": d["valor_total"],
                             "Situação": "Cancelada" if d["cancelado"] else "Ativa",
@@ -299,6 +304,7 @@ def render(ctx):
                         "Data": d["data_despesa"].strftime("%d/%m/%Y"),
                         "Veículo": veiculos_destino.get(d["id_veiculo"], f"#{d['id_veiculo']}"),
                         "Categoria": d["tipo_despesa"],
+                        "Comprovante": d.get("referencia_comprovante") or "-",
                         "Descrição": d["descricao_detalhe"],
                         "Valor (R$)": d["valor_total"],
                         "Situação": (

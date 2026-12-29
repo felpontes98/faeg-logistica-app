@@ -103,6 +103,8 @@ def render(ctx):
             args=("w_volume_m3", "volume_m3"),
         )
     painel_peso()
+    from faeg_app.conferencia_ui import frota
+    frota(ctx)
 
     st.markdown('<div class="sec-subtitle">Documentos Fiscais</div>', unsafe_allow_html=True)
     d1, d2, d3, d4 = st.columns(4)

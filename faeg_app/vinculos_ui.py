@@ -50,6 +50,8 @@ def focar_etapa(numero):
 
 def alterar_cliente():
     form = st.session_state["form_data"]
+    if form.get("cli_id"):
+        form["_cli_anterior"] = form["cli_id"]
     regras.trocar_cliente(form, st.session_state["w_cli_id"])
     st.session_state.pop("w_col_id", None)
     st.session_state.pop("w_opcao_coleta", None)

@@ -44,6 +44,10 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
                 "Data Coleta": v["data_coleta"].strftime("%d/%m/%Y") if v["data_coleta"] else "-",
                 "Data Entrega": v["data_entrega"].strftime("%d/%m/%Y") if v["data_entrega"] else "-",
                 "Cliente": v["cliente"],
+                "ID do cliente": v.get("id_cliente"),
+                "Data da operação": v["data_operacao"].strftime("%d/%m/%Y") if v.get("data_operacao") else "-",
+                "Conferência cadastral": v.get("alerta_historico") or "-",
+                "Justificativa de semelhança": v.get("justificativa_semelhanca") or "-",
                 "Motorista": v["motorista"],
                 "Veículo": v["veiculo"],
                 "Origem": v["rota_origem"],
@@ -202,6 +206,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
             "Data": d["data_despesa"].strftime("%d/%m/%Y"),
             "Categoria": d["tipo_despesa"],
             "Descrição": d["descricao_detalhe"],
+            "Comprovante": d.get("referencia_comprovante"),
             "Fornecedor": fornecedores_map.get(d["id_fornecedor"], "Não informado"),
             "Quantidade": d["quantidade"],
             "Valor Unitário (R$)": d["valor_unitario"],
@@ -213,7 +218,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
         for d in (despesas_ciclo or [])
     ], columns=[
         "ID Despesa Ciclo", "ID Interno Ciclo", "Código Ciclo", "Data",
-        "Categoria", "Descrição", "Fornecedor", "Quantidade", "Valor Unitário (R$)",
+        "Categoria", "Descrição", "Comprovante", "Fornecedor", "Quantidade", "Valor Unitário (R$)",
         "Valor Total (R$)", "Situação", "Data Cancelamento", "Motivo Cancelamento",
     ])
     df_despesas_veiculo = pd.DataFrame([
@@ -224,6 +229,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
             "Data": d["data_despesa"].strftime("%d/%m/%Y"),
             "Categoria": d["tipo_despesa"],
             "Descrição": d["descricao_detalhe"],
+            "Comprovante": d.get("referencia_comprovante"),
             "Fornecedor": fornecedores_map.get(d["id_fornecedor"], "Não informado"),
             "Quantidade": d["quantidade"],
             "Valor Unitário (R$)": d["valor_unitario"],
@@ -242,7 +248,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
         }
         for d in (despesas_veiculo or [])
     ], columns=[
-        "ID Despesa Veículo", "Placa", "ID Veículo", "Data", "Categoria", "Descrição",
+        "ID Despesa Veículo", "Placa", "ID Veículo", "Data", "Categoria", "Descrição", "Comprovante",
         "Fornecedor", "Quantidade", "Valor Unitário (R$)", "Valor Total (R$)",
         "Situação", "ID Despesa Frete Destino", "ID Despesa Ciclo Destino",
         "Data Atribuição", "Data Cancelamento", "Motivo Cancelamento",

@@ -1,4 +1,5 @@
 """Identificadores únicos por cadastro. A comparação não reescreve os dados."""
+import re
 from contextlib import contextmanager
 from threading import RLock
 from unicodedata import normalize
@@ -27,6 +28,22 @@ def comparar_como(valor):
     return "".join(c for c in texto if c.isalnum()).upper()
 
 
+PADROES = {
+    "cpf": r"[0-9]{11}", "cnh_numero": r"[0-9]{11}", "renavam": r"[0-9]{11}",
+    "cnpj": r"[A-Z0-9]{12}[0-9]{2}", "cnpj_cpf": r"(?:[0-9]{11}|[A-Z0-9]{12}[0-9]{2})",
+    "placa": r"[A-Z]{3}[0-9][A-Z0-9][0-9]{2}",
+}
+EXEMPLOS = {"placa": "ABC-1234 ou ABC1D23", "cnpj": "14 posições, duas últimas numéricas",
+            "cnpj_cpf": "CPF com 11 dígitos ou CNPJ com 14 posições"}
+
+
+def formato_valido(campo, entrada):
+    valor = normalize("NFKC", (entrada or "").strip())
+    separadores = r"[\s-]" if campo == "placa" else r"[.\s/-]"
+    limpo = re.sub(separadores, "", valor)
+    return limpo.isascii() and bool(re.fullmatch(PADROES[campo], limpo.upper()))
+
+
 def conferir(tipo, edicao, entradas, registros):
     id_campo, nome, campos = REGRAS[tipo]
     chaves = {}
@@ -38,6 +55,7 @@ def conferir(tipo, edicao, entradas, registros):
         if chave:
             chaves[campo] = chave
 
+    originais = {}
     localizado = edicao is None
     for item in registros:
         def obter(campo):
@@ -45,6 +63,7 @@ def conferir(tipo, edicao, entradas, registros):
 
         codigo = obter(id_campo)
         if edicao is not None and codigo == edicao:
+            originais = {k: obter(k) for k in campos}
             localizado = True
             continue
         for campo, chave in chaves.items():
@@ -55,6 +74,13 @@ def conferir(tipo, edicao, entradas, registros):
                     (codigo, obter(nome)))
     if not localizado:
         raise RevisarCadastro("O cadastro em edição não está disponível. Reabra a ficha antes de salvar.")
+
+    for campo, chave in chaves.items():
+        if edicao is not None and entradas[campo] == originais.get(campo):
+            continue
+        if not formato_valido(campo, entradas[campo]):
+            padrao = EXEMPLOS.get(campo, "11 dígitos")
+            raise RevisarCadastro(f"{ROTULOS[campo]} em formato inválido. Use {padrao}.")
 
 
 @contextmanager

@@ -39,6 +39,8 @@ def render(ctx):
         unsafe_allow_html=True,
     )
 
+    from faeg_app.conferencia_ui import confirmar_troca
+    confirmar_troca()
     todas_viagens, desp_detalhadas = carregar_todas_viagens_consulta()
 
     f1, f2, f3, f4 = st.columns([2.6, 1.3, 1.3, 1.4])
@@ -142,6 +144,10 @@ def render(ctx):
                     "Tipo": v["tipo_viagem"],
                     "Ciclo": v["ciclo"],
                     "Cliente": v["cliente"],
+                    "ID do cliente": v["id_cliente"],
+                    "Data da operação": v.get("data_operacao"),
+                    "Conferência cadastral": v["alerta_historico"] or "-",
+                    "Justificativa": v.get("justificativa_semelhanca") or "-",
                     "Motorista": v["motorista"],
                     "Origem": v["rota_origem"] or "-",
                     "Destino": v["rota_destino"] or "-",
@@ -168,6 +174,13 @@ def render(ctx):
                 format_func=lambda x: opcoes_abrir[x],
                 key="sel_abrir_viagem_consulta",
             )
+        selecionada = next((v for v in filtradas if v["id_viagem"] == vg_escolhida_abrir), None)
+        if selecionada and selecionada.get("alerta_historico"):
+            aviso = selecionada["alerta_historico"]
+            if aviso.startswith("Legado"):
+                st.caption(aviso)
+            else:
+                st.warning(aviso + ". Confira os dados atuais e a rota salva antes de editar.")
         with ac2:
             st.button(
                 "Editar viagem",
