@@ -19,6 +19,10 @@ from faeg_app.acesso import Google, exigir_acesso, lateral
 provedor = Google()
 conta, vencimento = exigir_acesso(provedor)
 
+if provedor.virada_faeg:
+    from faeg_app.virada import exigir_liberacao
+    exigir_liberacao(provedor)
+
 from faeg_app.bootstrap import exigir_esquema_compativel
 from faeg_app.context import PageContext
 from faeg_app.core import carregar_estado_viagem, carregar_listas_base

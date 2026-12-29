@@ -94,3 +94,16 @@ def test_sem_https_externo_nao_libera():
     modelo["auth"]["redirect_uri"] = "http://teste.example.invalid/oauth2callback"
     with pytest.raises(ValueError):
         configurar(modelo)
+
+
+def test_calendario_apenas_na_instalacao_faeg(monkeypatch):
+    from faeg_app import acesso
+    from unittest.mock import MagicMock
+    monkeypatch.setattr("importlib.util.find_spec", lambda nome: True)
+    modelo = privado()
+    monkeypatch.setattr(acesso.st, "secrets", modelo)
+    monkeypatch.setattr(acesso.st, "user", MagicMock())
+    google = acesso.Google()
+    assert google.consultar()[0] and not google.virada_faeg
+    modelo["auth"]["redirect_uri"] = "https://testefaeg.streamlit.app/oauth2callback"
+    assert google.consultar()[0] and google.virada_faeg

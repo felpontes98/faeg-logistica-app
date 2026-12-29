@@ -91,6 +91,9 @@ def avaliar(dados, cfg, agora):
 
 
 class Google:
+    # O calendário da FAEG não se aplica a instalações independentes ou simulações.
+    virada_faeg = False
+
     def consultar(self):
         from streamlit.errors import StreamlitSecretNotFoundError
         from importlib.util import find_spec
@@ -98,6 +101,7 @@ class Google:
             return None, {}
         try:
             cfg = configurar(st.secrets)
+            self.virada_faeg = urlparse(st.secrets["auth"]["redirect_uri"]).hostname == "testefaeg.streamlit.app"
             return cfg, st.user.to_dict()
         except (StreamlitSecretNotFoundError, KeyError, AttributeError, ValueError, TypeError):
             return None, {}
