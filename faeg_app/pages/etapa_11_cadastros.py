@@ -7,7 +7,10 @@ from faeg_app import formatacao as fmt
 from database.connection import SessionLocal
 from database.models import Cliente, Fornecedor, Local, Motorista, Veiculo
 from sqlalchemy.exc import IntegrityError
-from faeg_app.cadastros import cadastro_conferido, RevisarCadastro
+from faeg_app.cadastros import (
+    cadastro_conferido, conferir_fornecedor_sem_cnpj, conferir_local, ficha_atual, RevisarCadastro,
+)
+from faeg_app.gravacao import confirmar, escrita, proteger
 from faeg_app.cep import INVALIDO, digitos
 from faeg_app.cep_ui import campos_endereco
 from faeg_app.core import (
@@ -30,6 +33,7 @@ def _avisar_revisao(erro):
                        "Nenhum registro foi unido ou substituído.")
 
 
+@proteger
 def render(ctx, *, consultar_cep=None):
     MENU_ITENS = ctx.menu_itens
     clientes_db = ctx.clientes_db
@@ -73,7 +77,7 @@ def render(ctx, *, consultar_cep=None):
             )
 
             edit_mot_id = st.session_state.get("edit_mot_id", None)
-            mot_edit_obj = next((m for m in motoristas_db if m["id_motorista"] == edit_mot_id), None)
+            mot_edit_obj = st.session_state.get("_original_mot") if edit_mot_id else None
 
             if mot_edit_obj:
                 st.markdown(
@@ -145,7 +149,7 @@ def render(ctx, *, consultar_cep=None):
                             with cadastro_conferido(SessionLocal, Motorista, motoristas_db,
                                                     edit_mot_id, cpf=m_cpf, cnh_numero=m_cnh) as db:
                                 if mot_edit_obj:
-                                    obj_m = db.query(Motorista).filter_by(id_motorista=edit_mot_id).first()
+                                    obj_m = ficha_atual(db, Motorista, edit_mot_id, mot_edit_obj)
                                     if obj_m is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_m.nome_completo = m_nome.strip()
@@ -167,7 +171,7 @@ def render(ctx, *, consultar_cep=None):
                                             vinculo=m_vinc,
                                         )
                                     )
-                                db.commit()
+                                confirmar(db, st.session_state)
                             st.session_state["edit_mot_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_mot"] = st.session_state.get("versao_cad_mot", 0) + 1
@@ -197,6 +201,7 @@ def render(ctx, *, consultar_cep=None):
                             st.session_state["confirm_dl_mot"] = None
                             st.rerun()
                         if lm3.button("Excluir", key=f"dl_m_{mid}", width="stretch"):
+                            st.session_state["_excluir_mot"] = dict(m)
                             st.session_state["confirm_dl_mot"] = mid
                             st.session_state["confirm_ed_mot"] = None
                             st.rerun()
@@ -209,6 +214,7 @@ def render(ctx, *, consultar_cep=None):
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar edição", key=f"ok_ed_m_{mid}", width="stretch"):
                                 st.session_state["versao_edicao_mot"] = st.session_state.get("versao_edicao_mot", 0) + 1
+                                st.session_state["_original_mot"] = dict(m)
                                 st.session_state["edit_mot_id"] = mid
                                 st.session_state["confirm_ed_mot"] = None
                                 st.rerun()
@@ -224,11 +230,11 @@ def render(ctx, *, consultar_cep=None):
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar exclusão", key=f"ok_dl_m_{mid}", width="stretch"):
                                 try:
-                                    with SessionLocal() as db:
-                                        obj = db.query(Motorista).filter_by(id_motorista=mid).first()
+                                    with escrita(SessionLocal, st.session_state) as db:
+                                        obj = ficha_atual(db, Motorista, mid, st.session_state.get("_excluir_mot"))
                                         if obj:
                                             db.delete(obj)
-                                            db.commit()
+                                            confirmar(db, st.session_state)
                                     st.session_state["confirm_dl_mot"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Motorista excluído!", icon="🗑️")
@@ -252,7 +258,7 @@ def render(ctx, *, consultar_cep=None):
             )
 
             edit_vei_id = st.session_state.get("edit_vei_id", None)
-            vei_edit_obj = next((v for v in veiculos_db if v["id_veiculo"] == edit_vei_id), None)
+            vei_edit_obj = st.session_state.get("_original_vei") if edit_vei_id else None
 
             if vei_edit_obj:
                 st.markdown(
@@ -326,7 +332,7 @@ def render(ctx, *, consultar_cep=None):
                             with cadastro_conferido(SessionLocal, Veiculo, veiculos_db,
                                                     edit_vei_id, placa=v_placa, renavam=v_renavam) as db:
                                 if vei_edit_obj:
-                                    obj_v = db.query(Veiculo).filter_by(id_veiculo=edit_vei_id).first()
+                                    obj_v = ficha_atual(db, Veiculo, edit_vei_id, vei_edit_obj)
                                     if obj_v is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_v.descricao_marca = v_desc.strip()
@@ -348,7 +354,7 @@ def render(ctx, *, consultar_cep=None):
                                             capacidade_volume_m3=to_float(v_cap_m3, 0.0),
                                         )
                                     )
-                                db.commit()
+                                confirmar(db, st.session_state)
                             st.session_state["edit_vei_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_vei"] = st.session_state.get("versao_cad_vei", 0) + 1
@@ -378,6 +384,7 @@ def render(ctx, *, consultar_cep=None):
                             st.session_state["confirm_dl_vei"] = None
                             st.rerun()
                         if lv3.button("Excluir", key=f"dl_v_{vid}", width="stretch"):
+                            st.session_state["_excluir_vei"] = dict(v)
                             st.session_state["confirm_dl_vei"] = vid
                             st.session_state["confirm_ed_vei"] = None
                             st.rerun()
@@ -389,6 +396,7 @@ def render(ctx, *, consultar_cep=None):
                             )
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar edição", key=f"ok_ed_v_{vid}", width="stretch"):
+                                st.session_state["_original_vei"] = dict(v)
                                 st.session_state["edit_vei_id"] = vid
                                 st.session_state["confirm_ed_vei"] = None
                                 st.rerun()
@@ -404,11 +412,11 @@ def render(ctx, *, consultar_cep=None):
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar exclusão", key=f"ok_dl_v_{vid}", width="stretch"):
                                 try:
-                                    with SessionLocal() as db:
-                                        obj = db.query(Veiculo).filter_by(id_veiculo=vid).first()
+                                    with escrita(SessionLocal, st.session_state) as db:
+                                        obj = ficha_atual(db, Veiculo, vid, st.session_state.get("_excluir_vei"))
                                         if obj:
                                             db.delete(obj)
-                                            db.commit()
+                                            confirmar(db, st.session_state)
                                     st.session_state["confirm_dl_vei"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Veículo excluído!", icon="🗑️")
@@ -435,7 +443,7 @@ def render(ctx, *, consultar_cep=None):
             )
 
             edit_cli_id = st.session_state.get("edit_cli_id", None)
-            cli_edit_obj = next((c for c in clientes_db if c["id_cliente"] == edit_cli_id), None)
+            cli_edit_obj = st.session_state.get("_original_cli") if edit_cli_id else None
 
             if cli_edit_obj:
                 st.markdown(
@@ -515,7 +523,7 @@ def render(ctx, *, consultar_cep=None):
                             with cadastro_conferido(SessionLocal, Cliente, clientes_db,
                                                     edit_cli_id, cnpj_cpf=c_doc) as db:
                                 if cli_edit_obj:
-                                    obj_c = db.query(Cliente).filter_by(id_cliente=edit_cli_id).first()
+                                    obj_c = ficha_atual(db, Cliente, edit_cli_id, cli_edit_obj)
                                     if obj_c is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_c.razao_social = c_razao.strip()
@@ -547,7 +555,7 @@ def render(ctx, *, consultar_cep=None):
                                             uf=c_uf.strip().upper(),
                                         )
                                     )
-                                db.commit()
+                                confirmar(db, st.session_state)
                             st.session_state["edit_cli_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_cli"] = st.session_state.get("versao_cad_cli", 0) + 1
@@ -579,6 +587,7 @@ def render(ctx, *, consultar_cep=None):
                             st.session_state["confirm_dl_cli"] = None
                             st.rerun()
                         if lc3.button("Excluir", key=f"dl_c_{cid}", width="stretch"):
+                            st.session_state["_excluir_cli"] = dict(c)
                             st.session_state["confirm_dl_cli"] = cid
                             st.session_state["confirm_ed_cli"] = None
                             st.rerun()
@@ -590,6 +599,7 @@ def render(ctx, *, consultar_cep=None):
                             )
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar edição", key=f"ok_ed_c_{cid}", width="stretch"):
+                                st.session_state["_original_cli"] = dict(c)
                                 st.session_state["edit_cli_id"] = cid
                                 st.session_state["confirm_ed_cli"] = None
                                 st.rerun()
@@ -605,11 +615,11 @@ def render(ctx, *, consultar_cep=None):
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar exclusão", key=f"ok_dl_c_{cid}", width="stretch"):
                                 try:
-                                    with SessionLocal() as db:
-                                        obj = db.query(Cliente).filter_by(id_cliente=cid).first()
+                                    with escrita(SessionLocal, st.session_state) as db:
+                                        obj = ficha_atual(db, Cliente, cid, st.session_state.get("_excluir_cli"))
                                         if obj:
                                             db.delete(obj)
-                                            db.commit()
+                                            confirmar(db, st.session_state)
                                     st.session_state["confirm_dl_cli"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Cliente excluído!", icon="🗑️")
@@ -633,7 +643,7 @@ def render(ctx, *, consultar_cep=None):
             )
 
             edit_loc_id = st.session_state.get("edit_loc_id", None)
-            loc_edit_obj = next((l for l in locais_db if l["id_local"] == edit_loc_id), None)
+            loc_edit_obj = st.session_state.get("_original_loc") if edit_loc_id else None
 
             if loc_edit_obj:
                 st.markdown(
@@ -727,9 +737,11 @@ def render(ctx, *, consultar_cep=None):
                     st.error("Informe manualmente a restrição de horário.")
                 else:
                     restricao_final = l_rest_manual.strip() if eh_outros_rest else l_rest_sel
-                    with SessionLocal() as db:
+                    with escrita(SessionLocal, st.session_state) as db:
+                        conferir_local(db, edit_loc_id, l_nome, l_cli_id or None, l_tipo,
+                                       l_cep, l_end, l_cid, l_uf)
                         if loc_edit_obj:
-                            obj_l = db.query(Local).filter_by(id_local=edit_loc_id).first()
+                            obj_l = ficha_atual(db, Local, edit_loc_id, loc_edit_obj)
                             if obj_l:
                                 obj_l.id_cliente = l_cli_id if l_cli_id != 0 else None
                                 obj_l.nome_local = l_nome.strip()
@@ -740,7 +752,6 @@ def render(ctx, *, consultar_cep=None):
                                 obj_l.uf = l_uf.strip().upper()
                                 obj_l.contato_portaria = fmt.para_gravar(l_contato, obj_l.contato_portaria, fmt.telefone)
                                 obj_l.restricao_horario = restricao_final
-                            st.session_state["edit_loc_id"] = None
                         else:
                             db.add(
                                 Local(
@@ -755,7 +766,8 @@ def render(ctx, *, consultar_cep=None):
                                     restricao_horario=restricao_final,
                                 )
                             )
-                        db.commit()
+                        confirmar(db, st.session_state)
+                    st.session_state["edit_loc_id"] = None
                     for wk in list(st.session_state.keys()):
                         if wk.startswith("cad_loc_"):
                             del st.session_state[wk]
@@ -786,6 +798,7 @@ def render(ctx, *, consultar_cep=None):
                             st.session_state["confirm_dl_loc"] = None
                             st.rerun()
                         if ll_3.button("Excluir", key=f"dl_l_{lid}", width="stretch"):
+                            st.session_state["_excluir_loc"] = dict(l)
                             st.session_state["confirm_dl_loc"] = lid
                             st.session_state["confirm_ed_loc"] = None
                             st.rerun()
@@ -797,6 +810,7 @@ def render(ctx, *, consultar_cep=None):
                             )
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar edição", key=f"ok_ed_l_{lid}", width="stretch"):
+                                st.session_state["_original_loc"] = dict(l)
                                 st.session_state["edit_loc_id"] = lid
                                 st.session_state["confirm_ed_loc"] = None
                                 st.rerun()
@@ -812,11 +826,11 @@ def render(ctx, *, consultar_cep=None):
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar exclusão", key=f"ok_dl_l_{lid}", width="stretch"):
                                 try:
-                                    with SessionLocal() as db:
-                                        obj = db.query(Local).filter_by(id_local=lid).first()
+                                    with escrita(SessionLocal, st.session_state) as db:
+                                        obj = ficha_atual(db, Local, lid, st.session_state.get("_excluir_loc"))
                                         if obj:
                                             db.delete(obj)
-                                            db.commit()
+                                            confirmar(db, st.session_state)
                                     st.session_state["confirm_dl_loc"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Local excluído!", icon="🗑️")
@@ -840,7 +854,7 @@ def render(ctx, *, consultar_cep=None):
             )
 
             edit_forn_id = st.session_state.get("edit_forn_id", None)
-            forn_edit_obj = next((f for f in fornecedores_db if f["id_fornecedor"] == edit_forn_id), None)
+            forn_edit_obj = st.session_state.get("_original_forn") if edit_forn_id else None
 
             if forn_edit_obj:
                 st.markdown(
@@ -902,8 +916,11 @@ def render(ctx, *, consultar_cep=None):
                         try:
                             with cadastro_conferido(SessionLocal, Fornecedor, fornecedores_db,
                                                     edit_forn_id, cnpj=f_cnpj) as db:
+                                if not f_cnpj.strip():
+                                    conferir_fornecedor_sem_cnpj(
+                                        db, edit_forn_id, f_fantasia, f_razao, f_cat, f_cid, f_uf)
                                 if forn_edit_obj:
-                                    obj_f = db.query(Fornecedor).filter_by(id_fornecedor=edit_forn_id).first()
+                                    obj_f = ficha_atual(db, Fornecedor, edit_forn_id, forn_edit_obj)
                                     if obj_f is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_f.razao_social = f_razao.strip() if f_razao.strip() else None
@@ -923,7 +940,7 @@ def render(ctx, *, consultar_cep=None):
                                             uf=f_uf.strip().upper(),
                                         )
                                     )
-                                db.commit()
+                                confirmar(db, st.session_state)
                             st.session_state["edit_forn_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_forn"] = st.session_state.get("versao_cad_forn", 0) + 1
@@ -954,6 +971,7 @@ def render(ctx, *, consultar_cep=None):
                             st.session_state["confirm_dl_forn"] = None
                             st.rerun()
                         if lf3.button("Excluir", key=f"dl_f_{fid}", width="stretch"):
+                            st.session_state["_excluir_forn"] = dict(f)
                             st.session_state["confirm_dl_forn"] = fid
                             st.session_state["confirm_ed_forn"] = None
                             st.rerun()
@@ -965,6 +983,7 @@ def render(ctx, *, consultar_cep=None):
                             )
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar edição", key=f"ok_ed_f_{fid}", width="stretch"):
+                                st.session_state["_original_forn"] = dict(f)
                                 st.session_state["edit_forn_id"] = fid
                                 st.session_state["confirm_ed_forn"] = None
                                 st.rerun()
@@ -980,11 +999,11 @@ def render(ctx, *, consultar_cep=None):
                             b_ok, b_no = st.columns(2)
                             if b_ok.button("Confirmar exclusão", key=f"ok_dl_f_{fid}", width="stretch"):
                                 try:
-                                    with SessionLocal() as db:
-                                        obj = db.query(Fornecedor).filter_by(id_fornecedor=fid).first()
+                                    with escrita(SessionLocal, st.session_state) as db:
+                                        obj = ficha_atual(db, Fornecedor, fid, st.session_state.get("_excluir_forn"))
                                         if obj:
                                             db.delete(obj)
-                                            db.commit()
+                                            confirmar(db, st.session_state)
                                     st.session_state["confirm_dl_forn"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Fornecedor excluído!", icon="🗑️")

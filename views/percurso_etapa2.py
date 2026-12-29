@@ -10,9 +10,10 @@ import streamlit as st
 from faeg_app import formatacao as fmt
 
 from faeg_app.erros import informar_falha
+from faeg_app.gravacao import confirmar, conferir, escrita, versao, proteger, Conflito
 
 from database.connection import SessionLocal
-from database.models import Viagem
+from database.models import Viagem, SaidaOperacional
 from database.identificacao_fretes import ciclo_existente_unico
 from database.saidas_operacionais import consultar_saidas, resumo_saidas, salvar_saida, validar_saida
 from faeg_app import saida_coleta
@@ -46,6 +47,7 @@ def _obter_contexto(viagem_id, tipo_viagem, nome_ciclo):
         saidas = consultar_saidas(db, cid)
         saidas_info = [{
             "id": s.id_saida,
+            "_versao": versao(s),
             "descricao": s.descricao,
             "id_veiculo": s.id_veiculo,
             "id_motorista": s.id_motorista,
@@ -110,6 +112,7 @@ def _exibir_resumo(saidas, *, rascunho=False):
     st.caption("Todas as saídas pertencem à mesma operação; não é necessário cadastrá-las novamente nos outros fretes do ciclo.")
 
 
+@proteger
 def render_percurso(ctx):
     """Apresenta as saídas da operação no ponto natural de preenchimento."""
     st.markdown('<div class="sec-subtitle">Saídas operacionais, KM e odômetros</div>', unsafe_allow_html=True)
@@ -159,11 +162,16 @@ def render_percurso(ctx):
             st.session_state.pop(seletor, None)
         selected = st.selectbox("REGISTRO", atual_keys, format_func=lambda k: labels[k], key=seletor)
         entry = next((s for c, idx, _ in choices if c == selected and idx is not None for s in [saidas[idx]]), None)
+        alvo = (ctx.viagem_sel_id, cid, selected)
+        if st.session_state.get("_alvo_saida") != alvo:
+            st.session_state["_alvo_saida"] = alvo
+            st.session_state["_base_saida"] = entry.get("_versao") if entry else None
         if entry and entry["id"] in ids_salvos and not ctx.viagem_sel_id:
             st.caption("Para editar esta saída salva, abra um frete da operação.")
         if entry and entry.get("tem_trechos_legados"):
             st.warning("Esta saída possui trechos detalhados do formato anterior. Os trechos continuam válidos e não serão sobrescritos; a edição dos KM por componentes fica bloqueada até sua revisão.")
-        prefix = f"faeg_percurso_form_{cid or 'novo'}_{selected}"
+        revisao = st.session_state.get("_revisao_saida", 0)
+        prefix = f"faeg_percurso_form_{cid or 'novo'}_{selected}_{revisao}"
         veic_ids = [v["id_veiculo"] for v in ctx.veiculos_db]
         if not veic_ids:
             st.warning("Primeiro cadastre um veículo na Etapa 11.")
@@ -227,10 +235,16 @@ def render_percurso(ctx):
             try:
                 validar_preenchimento_saida(valores)
                 if ctx.viagem_sel_id and cid:
-                    with SessionLocal() as db:
+                    with escrita(SessionLocal, st.session_state) as db:
+                        viagem = db.get(Viagem, ctx.viagem_sel_id, with_for_update=True)
+                        if not viagem or viagem.id_ciclo != cid:
+                            raise Conflito("O frete mudou de ciclo. Reabra a viagem.")
+                        if entry:
+                            atual = db.get(SaidaOperacional, entry["id"], with_for_update=True)
+                            conferir(st.session_state["_base_saida"], versao(atual), "A saída")
                         salvar_saida(db, id_ciclo=cid, id_saida=entry["id"] if entry else None,
                                     **valores)
-                        db.commit()
+                        confirmar(db, st.session_state, _alvo_saida=None, _revisao_saida=revisao + 1)
                         from faeg_app.core import carregar_todas_viagens_consulta
                         carregar_todas_viagens_consulta.clear()
                 else:
@@ -239,6 +253,7 @@ def render_percurso(ctx):
                     else:
                         provisoria.append({"id": str(uuid4()), **valores})
                     st.session_state["saidas_provisorias"] = provisoria
+                    st.session_state["_revisao_saida"] = revisao + 1
                 st.session_state.pop(seletor, None)
                 st.toast("Saída registrada. Adicione outra se necessário.", icon="✅")
                 st.rerun()

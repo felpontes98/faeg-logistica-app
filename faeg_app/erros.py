@@ -8,6 +8,6 @@ _LOG = logging.getLogger(__name__)
 
 
 def informar_falha(acao: str) -> None:
-    """Registra detalhes no log privado e apresenta aviso neutro ao usuário."""
-    _LOG.exception("Falha ao %s", acao)
-    st.error(f"Não foi possível {acao}. Confira os dados ou contate o responsável pelo sistema.")
+    """Não incluir na mensagem ou no log o SQL e os dados da ficha."""
+    _LOG.error("Falha ao %s", acao)
+    st.error(f"Não foi possível {acao}. Confira o histórico antes de repetir a operação.")

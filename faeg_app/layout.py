@@ -92,8 +92,21 @@ def render_sidebar(ctx):
             from faeg_app.core import _mudar_aba_callback
             st.warning("Peso pendente de confirmação na etapa 2.")
             st.button("Revisar peso", key="revisar_peso", on_click=_mudar_aba_callback, args=(MENU_ITENS[1],))
-        if st.button("Salvar Viagem", type="primary", width="stretch"):
+        if st.button("Salvar Viagem", type="primary", width="stretch", key=f"salvar_viagem_{viagem_sel_id}",
+                     disabled=bool(viagem_sel_id and st.session_state.get("_conflito_frete"))):
             salvar_viagem_completa(viagem_sel_id, viagens_db)
+        # A gravação acima pode ter detectado um conflito nesta mesma execução.
+        if viagem_sel_id and st.session_state.get("_conflito_frete"):
+            st.caption("Sua edição continua na tela. Copie o que deseja manter antes de reabrir.")
+            if st.button("Descartar minha edição e reabrir o frete", key="recuperar_frete"):
+                st.session_state["loaded_viagem_id"] = None
+                st.rerun()
+        proposta = st.session_state.get("_rever_novo_frete")
+        if not viagem_sel_id and proposta:
+            codigos = ", ".join(codigo or str(i) for i, codigo in proposta[-1])
+            st.caption(f"Confira o contratante, o percurso e o valor nos fretes {codigos}.")
+            if st.button("Conferi e quero salvar outro frete", key="confirmar_frete_distinto"):
+                salvar_viagem_completa(0, viagens_db, confirmacao=proposta)
         from faeg_app.versao import identificacao
         st.caption(identificacao())
 

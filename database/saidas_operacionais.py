@@ -52,6 +52,18 @@ def salvar_saida(session, *, id_ciclo, id_veiculo, id_motorista=None, id_saida=N
     if session.get(Veiculo, int(id_veiculo)) is None:
         raise ValueError("Veículo não encontrado.")
     if id_saida is None:
+        semelhantes = session.query(SaidaOperacional).filter_by(
+            id_ciclo=id_ciclo, id_veiculo=id_veiculo, id_motorista=id_motorista,
+            data_inicio=data_inicio, data_fim=data_fim, odometro_inicial=odometro_inicial,
+            odometro_final=odometro_final,
+        )
+        for anterior in semelhantes:
+            if (anterior.descricao.strip().casefold() == descricao.strip().casefold()
+                    and all(_duas(getattr(anterior, campo)) == _duas(dados[campo]) for campo in
+                            ("km_saida_coletas", "km_rota_principal", "km_retorno_base",
+                             "km_planejado_manual"))):
+                raise ValueError("Saída já informada neste ciclo. Confira a etapa 2. "
+                                 "Se for outra saída, diferencie a finalidade.")
         saida = SaidaOperacional(id_ciclo=id_ciclo)
         session.add(saida)
     else:

@@ -5,6 +5,7 @@ import streamlit as st
 from faeg_app import agenda, rotas
 from faeg_app.rotas_ui import capturar_edicoes
 from faeg_app.erros import informar_falha
+from faeg_app.gravacao import confirmar, conferir, escrita, versao
 from database.connection import SessionLocal
 from database.models import RascunhoViagem
 from database.rascunhos import abrir_rascunho, salvar_rascunho
@@ -28,17 +29,23 @@ def ficha_para_rascunho(estado):
 def salvar_rascunho_ativo():
     form = ficha_para_rascunho(st.session_state)
     try:
-        with SessionLocal() as db:
+        with escrita(SessionLocal, st.session_state) as db:
+            ativo = st.session_state.get("rascunho_ativo_id")
+            if ativo:
+                atual = db.get(RascunhoViagem, int(ativo), with_for_update=True)
+                conferir(st.session_state.get("_base_rascunho"), versao(atual), "O rascunho")
             rid = salvar_rascunho(
-                db, id_rascunho=st.session_state.get("rascunho_ativo_id"),
+                db, id_rascunho=ativo,
                 titulo=f'{form.get("id_viagem_label") or "Novo frete"} — {form.get("ciclo_nome") or "Individual"}',
                 form=form,
                 saidas=st.session_state.get("saidas_provisorias", []),
                 despesas=st.session_state.get("despesas_temp", []),
             )
-            db.commit()
-        st.session_state["rascunho_ativo_id"] = rid
+            confirmar(db, st.session_state, rascunho_ativo_id=rid,
+                      _base_rascunho=versao(db.get(RascunhoViagem, rid)))
         st.toast("Rascunho salvo. Você poderá retomá-lo depois.", icon="✅")
+    except ValueError as erro:
+        st.warning(str(erro))
     except Exception:
         informar_falha("salvar o rascunho")
 
@@ -57,6 +64,7 @@ def retomar_rascunho(id_rascunho):
                      "A ficha atual foi mantida.")
             return
     limpar_widgets_viagem()
+    st.session_state["_base_rascunho"] = versao(registro)
     from faeg_app.core import situacao_operacional
     form["status_viagem"] = situacao_operacional(form.get("status_viagem"))
     renovar_contexto(form)

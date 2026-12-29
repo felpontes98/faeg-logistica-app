@@ -7,6 +7,7 @@ import streamlit as st
 
 from database.conferencia_duplicidades import COMBUSTIVEIS, procurar_semelhancas_cruzadas
 from database.connection import SessionLocal
+from faeg_app.gravacao import confirmar, escrita
 from database.despesas import (
     atualizar_rascunho, carregar_lancamento, editar_despesa, registrar_despesa, valores_despesa,
 )
@@ -219,20 +220,26 @@ def render_formulario_despesa(ctx, ciclos, veiculos):
                                indice=edicao["id"] if edicao else None,
                                anterior=edicao["anterior"] if edicao else None)
         else:
-            with SessionLocal.begin() as db:
+            with escrita(SessionLocal, st.session_state) as db:
                 if edicao:
                     editar_despesa(db, edicao["tipo"], edicao["id"], edicao["anterior"], dados, confirmados)
                 else:
                     registrar_despesa(db, tipo, titular, dados, confirmados)
-            limpar_caches_atribuicao()
+                confirmar(db, st.session_state, edicao_despesa=None, versao_campos_despesa=versao + 1)
     except ValueError as exc:
         st.warning(str(exc))
         return
     except Exception:
         informar_falha("salvar a despesa")
         return
+    finally:
+        # Uma recusa pode refletir uma gravação feita por outra sessão.
+        # A lista abaixo do formulário e os relatórios devem ler a mesma versão.
+        if not temporario:
+            limpar_caches_atribuicao()
     st.session_state.pop("edicao_despesa", None)
-    st.session_state["versao_campos_despesa"] = versao + 1
+    if temporario:
+        st.session_state["versao_campos_despesa"] = versao + 1
     mensagem = "Despesa atualizada." if edicao else "Despesa registrada."
     if temporario:
         mensagem += " Salve o rascunho ou o frete para guardar o preenchimento."

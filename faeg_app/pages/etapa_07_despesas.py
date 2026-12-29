@@ -10,6 +10,7 @@ from database.despesas import consultar_edicoes
 from database.atribuicao_despesas import atribuir_despesa_veiculo, estornar_atribuicao_veiculo
 from database.conferencia_duplicidades import procurar_semelhancas_cruzadas
 from database.connection import SessionLocal
+from faeg_app.gravacao import confirmar, conferir, escrita, proteger, versao
 from database.models import Abastecimento, CicloDespesa, CicloOperacional, VeiculoDespesa, ViagemDespesa
 from datetime import date
 from faeg_app.core import (
@@ -27,6 +28,12 @@ from faeg_app.core import (
 )
 
 
+def _conferir_veiculo(db, item):
+    registro = db.get(VeiculoDespesa, item["id_despesa_veiculo"], with_for_update=True)
+    conferir(item["_versao"], versao(registro), "A despesa do veículo")
+
+
+@proteger
 def render(ctx):
     MENU_ITENS = ctx.menu_itens
     fornecedores_db = ctx.fornecedores_db
@@ -131,13 +138,17 @@ def render(ctx):
                           args=("Frete" if viagem_sel_id else "Rascunho",
                                 item["id_despesa"] if viagem_sel_id else item["idx"], viagem_sel_id))
             motivo = st.text_input("Motivo do cancelamento", max_chars=200, key=f"motivo_desp_{item['id_despesa']}") if viagem_sel_id else ""
-            if col_t5.button("🗑️", key=f"del_desp_{viagem_sel_id}_{item['idx']}", help="Cancelar despesa salva" if viagem_sel_id else "Remover do rascunho"):
+            alvo = item["id_despesa"] if viagem_sel_id else item["idx"]
+            if col_t5.button("🗑️", key=f"del_desp_{viagem_sel_id}_{alvo}", help="Cancelar despesa salva" if viagem_sel_id else "Remover do rascunho"):
                 if viagem_sel_id == 0:
                     st.session_state["despesas_temp"].pop(item["idx"])
                     st.rerun()
                 else:
-                    with SessionLocal() as db:
-                        obj_d = db.query(ViagemDespesa).filter_by(id_despesa=item["id_despesa"], cancelado=False).with_for_update().first()
+                    with escrita(SessionLocal, st.session_state) as db:
+                        obj_d = db.query(ViagemDespesa).filter_by(
+                            id_despesa=alvo, id_viagem=viagem_sel_id, cancelado=False
+                        ).with_for_update().first()
+                        conferir(desps_db[item["idx"]]["_versao"], versao(obj_d), "A despesa")
                         if obj_d:
                             origem_provisoria = db.query(VeiculoDespesa).filter_by(
                                 id_despesa_viagem_destino=obj_d.id_despesa
@@ -159,7 +170,7 @@ def render(ctx):
                                 obj_d.cancelado = True
                                 obj_d.data_cancelamento = date.today()
                                 obj_d.motivo_cancelamento = motivo.strip()
-                                db.commit()
+                                confirmar(db, st.session_state)
                                 limpar_caches_atribuicao()
                                 st.toast("Despesa cancelada.", icon="🗑️")
                                 st.rerun()
@@ -227,10 +238,12 @@ def render(ctx):
                             if len(dc_cancel_motivo.strip()) < 6:
                                 st.warning("Informe um motivo com pelo menos 6 caracteres.")
                             else:
-                                with SessionLocal() as session:
+                                with escrita(SessionLocal, st.session_state) as session:
                                     objeto = session.query(CicloDespesa).filter_by(
                                         id_despesa_ciclo=dc_cancel_id, id_ciclo=ciclo_historico_id, cancelado=False,
                                     ).with_for_update().first()
+                                    conferir(despesas_ativas_por_id[dc_cancel_id]["_versao"],
+                                             versao(objeto), "A despesa do ciclo")
                                     if objeto:
                                         origem_provisoria = session.query(VeiculoDespesa).filter_by(
                                             id_despesa_ciclo_destino=dc_cancel_id
@@ -249,7 +262,7 @@ def render(ctx):
                                                 ab.cancelado = True
                                                 ab.data_cancelamento = date.today()
                                                 ab.motivo_cancelamento = dc_cancel_motivo.strip()
-                                            session.commit()
+                                            confirmar(session, st.session_state)
                                             limpar_caches_atribuicao()
                                             st.toast("Despesa cancelada, mantendo histórico!", icon="🧾")
                                             st.rerun()
@@ -391,13 +404,14 @@ def render(ctx):
                             )
                         if st.button("Confirmar Atribuição", key="atribuir_desp_confirmar"):
                             try:
-                                with SessionLocal() as db:
+                                with escrita(SessionLocal, st.session_state) as db:
+                                    _conferir_veiculo(db, atribuir_origem)
                                     atribuir_despesa_veiculo(
                                         db, atribuir_id, atribuir_tipo,
                                         atribuir_destino_id, atribuir_motivo,
                                         confirmar_despesa_distinta=confirmar_atribuicao_distinta,
                                     )
-                                    db.commit()
+                                    confirmar(db, st.session_state)
                             except ValueError as exc:
                                 st.warning(str(exc))
                             except Exception:
@@ -420,7 +434,8 @@ def render(ctx):
                         if len(motivo_veic_cancel.strip()) < 6:
                             st.warning("Informe um motivo com pelo menos 6 caracteres.")
                         else:
-                            with SessionLocal() as db:
+                            with escrita(SessionLocal, st.session_state) as db:
+                                _conferir_veiculo(db, pendentes_ativos[desp_veic_cancel_id])
                                 pendente_obj = db.query(VeiculoDespesa).filter_by(
                                     id_despesa_veiculo=desp_veic_cancel_id, cancelado=False,
                                     id_despesa_viagem_destino=None, id_despesa_ciclo_destino=None,
@@ -433,7 +448,7 @@ def render(ctx):
                                         ab.cancelado = True
                                         ab.data_cancelamento = date.today()
                                         ab.motivo_cancelamento = motivo_veic_cancel.strip()
-                                    db.commit()
+                                    confirmar(db, st.session_state)
                                     limpar_caches_atribuicao()
                                     st.toast("Despesa provisória cancelada, mantendo histórico.", icon="🧾")
                                     st.rerun()
@@ -458,9 +473,10 @@ def render(ctx):
                     )
                     if st.button("Confirmar Estorno da Atribuição", key="estornar_desp_confirmar"):
                         try:
-                            with SessionLocal() as db:
+                            with escrita(SessionLocal, st.session_state) as db:
+                                _conferir_veiculo(db, despesas_atribuidas[estornar_id])
                                 estornar_atribuicao_veiculo(db, estornar_id, estornar_motivo)
-                                db.commit()
+                                confirmar(db, st.session_state)
                         except ValueError as exc:
                             st.warning(str(exc))
                         except Exception:

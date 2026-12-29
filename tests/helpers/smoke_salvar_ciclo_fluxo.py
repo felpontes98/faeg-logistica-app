@@ -66,6 +66,9 @@ with SessionLocal() as db:
                         despesas=st.session_state['despesas_temp'])
     db.commit()
 st.session_state['rascunho_ativo_id']=rid
+from faeg_app.gravacao import versao
+with SessionLocal() as db:
+    st.session_state['_base_rascunho']=versao(db.get(RascunhoViagem, rid))
 confirmar_rota(st.session_state['form_data'])
 salvar_viagem_completa(0,[])
 assert not st.errors,st.errors

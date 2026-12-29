@@ -14,6 +14,9 @@ from sqlalchemy import func
 
 from database.connection import SessionLocal
 from faeg_app import agenda, coleta, peso, rotas, vinculos
+from faeg_app.gravacao import (
+    confirmar, conferir, escrita, versao, versao_frete, Conflito, EdicaoDesatualizada,
+)
 from database.despesas import registrar_despesa
 from database.conferencia_duplicidades import listar_semelhancas_entre_frete_ciclo
 from database.controle_abastecimentos import calcular_indicadores_abastecimentos
@@ -363,6 +366,7 @@ def on_ciclo_nome_change():
         st.warning("Salve o frete no ciclo de origem antes de alterar o ciclo das saídas ou despesas pendentes.")
         return
     sync_campo("w_ciclo_nome", "ciclo_nome")
+    st.session_state.pop("_base_ciclo", None)
     nome = (get_campo("ciclo_nome") or "").strip()
     km_deslocamentos = 0.0
     km_saida = 0.0
@@ -395,6 +399,7 @@ def on_ciclo_nome_change():
                         "O KM compartilhado não foi preenchido automaticamente."
                     )
             if ciclo is not None:
+                st.session_state["_base_ciclo"] = versao(ciclo)
                 km_deslocamentos = to_float(ciclo.km_deslocamentos_operacionais)
                 discriminados = (
                     ciclo.km_saida_entre_coletas is not None
@@ -561,6 +566,7 @@ def carregar_todas_despesas_ciclo():
         return [
             {
                 "id_despesa_ciclo": d.id_despesa_ciclo,
+                "_versao": versao(d),
                 "id_ciclo": d.id_ciclo,
                 "ciclo": d.ciclo.nome_operacao,
                 "id_fornecedor": d.id_fornecedor,
@@ -587,6 +593,7 @@ def carregar_todas_despesas_veiculo():
         return [
             {
                 "id_despesa_veiculo": d.id_despesa_veiculo,
+                "_versao": versao(d),
                 "id_veiculo": d.id_veiculo,
                 "id_fornecedor": d.id_fornecedor,
                 "tipo_despesa": d.tipo_despesa,
@@ -829,6 +836,7 @@ def carregar_despesas_viagem(id_viagem):
         return [
             {
                 "id_despesa": d.id_despesa,
+                "_versao": versao(d),
                 "id_fornecedor": d.id_fornecedor,
                 "tipo_despesa": d.tipo_despesa,
                 "descricao_detalhe": d.descricao_detalhe,
@@ -944,8 +952,12 @@ def render_navegacao_rodape(idx_atual, menu_itens):
 
 
 def limpar_widgets_viagem():
+    for chave in ("_base_frete", "_base_ciclo", "_base_rascunho", "_conflito_frete", "_rever_novo_frete"):
+        st.session_state.pop(chave, None)
     st.session_state.pop("_rec_ativo", None)
     st.session_state.pop("_rec_proposta", None)
+    st.session_state.pop("_rec_aviso", None)
+    st.session_state.pop("_rec_vista", None)
     for chave in ("_pedido_rota", "_editores_rota", "_focar_previsao_entrega", "_pedido_execucao"):
         st.session_state.pop(chave, None)
     for k in list(st.session_state.keys()):
@@ -1016,6 +1028,8 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                 st.stop()
             if vg:
                 ciclo = vg.ciclo
+                st.session_state["_base_frete"] = versao_frete(vg)
+                st.session_state["_base_ciclo"] = versao(ciclo)
                 fin, cli = financeiro_e_cliente_do_frete(vg)
                 ciclo_exib = ciclo.nome_operacao if ciclo else ""
                 if ciclo_exib.startswith("Individual - "):
@@ -1328,6 +1342,8 @@ def salvar_km_deslocamentos_ciclo(ciclo):
         or st.session_state.get("km_componentes_editados", False)
         or not ciclo.viagens
     ):
+        if ciclo.viagens and st.session_state.get("km_componentes_editados"):
+            conferir(st.session_state.get("_base_ciclo"), versao(ciclo), "O ciclo")
         ciclo.km_deslocamentos_operacionais = calcular_km_deslocamentos_formulario()
         if get_campo("km_componentes_discriminados", True):
             ciclo.km_saida_entre_coletas = to_float(get_campo("km_saida_entre_coletas", 0.0))
@@ -1357,7 +1373,28 @@ def _avisar_vinculos(campos):
     st.error(f"Confira os vínculos antes de concluir. Faltam {nomes}." + _orientacao_rascunho())
 
 
-def salvar_viagem_completa(id_viagem_atual, viagens_lista):
+def _conferir_novo_frete(db, viagem, ciclo, cliente, valor, confirmacao):
+    """Mesmo trajeto e valor podem ser legítimos. Vincular o aceite à proposta e aos IDs vistos."""
+    from faeg_app.recebimentos import centavos
+    campos = ("id_motorista", "id_veiculo", "id_local_coleta", "id_local_entrega",
+              "data_coleta", "data_entrega", "tipo_material", "cte_numero", "nfe_carga")
+    criterios = {campo: getattr(viagem, campo) for campo in campos}
+    anteriores = (db.query(Viagem).filter_by(**criterios)
+                  .join(FreteFinanceiro, FreteFinanceiro.id_viagem == Viagem.id_viagem)
+                  .filter(FreteFinanceiro.id_cliente == cliente,
+                          FreteFinanceiro.valor_negociado_total == valor))
+    if not viagem.data_coleta:
+        anteriores = anteriores.join(Viagem.ciclo).filter(CicloOperacional.data_abertura == ciclo.data_abertura)
+    ids = tuple((v.id_viagem, v.codigo_viagem) for v in anteriores.order_by(Viagem.id_viagem))
+    if ids:
+        proposta = (tuple(criterios.items()), cliente, centavos(valor), ciclo.data_abertura, ids)
+        if confirmacao != proposta:
+            st.session_state["_rever_novo_frete"] = proposta
+            raise Conflito("Há frete semelhante. Confira os registros antes de criar outra viagem.")
+
+
+def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None):
+    st.session_state.pop("_rever_novo_frete", None)
     mot_id = get_campo("mot_id", 0)
     vei_id = get_campo("vei_id", 0)
     cli_id = get_campo("cli_id", 0)
@@ -1427,7 +1464,19 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
     revisoes = rotas.revisoes(form)
 
     try:
-        with SessionLocal() as session:
+        with escrita(SessionLocal, st.session_state) as session:
+            rascunho_id = st.session_state.get("rascunho_ativo_id")
+            if not id_viagem_atual and rascunho_id:
+                from database.models import RascunhoViagem
+                salvo = session.get(RascunhoViagem, int(rascunho_id), with_for_update=True)
+                if salvo is None:
+                    raise Conflito("O rascunho já foi convertido ou removido. Confira as viagens.")
+                conferir(st.session_state.get("_base_rascunho"), versao(salvo), "O rascunho")
+            if id_viagem_atual:
+                frete_salvo = session.get(Viagem, id_viagem_atual, with_for_update=True)
+                if frete_salvo is None:
+                    raise Conflito("Frete indisponível. Confira a lista de viagens.")
+                conferir(st.session_state.get("_base_frete"), versao_frete(frete_salvo), "O frete ou o ciclo")
             faltam = _revalidar_na_sessao(session, form)
             if faltam:
                 carregar_listas_base.clear()
@@ -1449,10 +1498,6 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                 if tipo_viagem_val != "Ciclo":
                     nome_ciclo = f"Individual - {codigo_digitado}"
             else:
-                frete_salvo = session.get(Viagem, id_viagem_atual)
-                if frete_salvo is None:
-                    st.error("Frete não encontrado para edição.")
-                    return
                 codigo_digitado = resolver_codigo_viagem(frete_salvo, frete_salvo.ciclo)
                 id_frete_digitado = frete_salvo.id_frete_externo or ""
             if tipo_viagem_val == "Ciclo":
@@ -1540,6 +1585,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                     odometro_final=odo_fin,
                     km_real_rodado=km_real,
                 )
+                _conferir_novo_frete(session, vg, ciclo, cli_id,
+                                      to_float(get_campo("valor_negociado", 0.0)), confirmacao)
                 session.add(vg)
                 session.flush()
 
@@ -1558,24 +1605,17 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                 # Saídas preparadas antes do primeiro salvamento passam a integrar
                 # a operação na MESMA transação do frete, sem duplicidade.
                 from database.rascunhos import publicar_saidas_rascunho
-                from database.models import RascunhoViagem
                 ids_saidas_criadas = publicar_saidas_rascunho(
                     session, ciclo.id_ciclo, st.session_state.get("saidas_provisorias", [])
                 )
                 if ref_provisoria:
                     vg.id_saida_coleta = ids_saidas_criadas[id_saida_vinculada]
                     session.flush()
-                rascunho_id = st.session_state.get("rascunho_ativo_id")
                 if rascunho_id:
-                    salvo = session.get(RascunhoViagem, int(rascunho_id))
-                    if salvo is not None:
-                        session.delete(salvo)
-                session.commit()
-                st.session_state["rascunho_ativo_id"] = None
-                st.session_state["saidas_provisorias"] = []
-                st.session_state["viagem_ativa_id"] = vg.id_viagem
-                st.session_state["loaded_viagem_id"] = None
-                st.session_state["despesas_temp"] = []
+                    session.delete(salvo)
+                confirmar(session, st.session_state, rascunho_ativo_id=None, _base_rascunho=None,
+                          saidas_provisorias=[], viagem_ativa_id=vg.id_viagem,
+                          loaded_viagem_id=None, despesas_temp=[])
                 carregar_listas_base.clear()
                 carregar_despesas_viagem.clear()
                 carregar_todas_viagens_consulta.clear()
@@ -1585,7 +1625,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                 carregar_abastecimentos_veiculo.clear()
                 carregar_todos_recebimentos.clear()
                 carregar_recebimentos_viagem.clear()
-                st.toast(f"Viagem {codigo_digitado} salva com sucesso no Neon!", icon="✅")
+                st.toast(f"Viagem {codigo_digitado} salva com sucesso!", icon="✅")
                 st.rerun()
             else:
                 vg = session.query(Viagem).filter_by(id_viagem=id_viagem_atual).first()
@@ -1708,8 +1748,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                         session.add(financeiro_frete)
                     if financeiro_frete is not None:
                         preencher_financeiro_do_frete(financeiro_frete, cli_id)
-                    session.commit()
-                    st.session_state["loaded_viagem_id"] = None
+                    confirmar(session, st.session_state, loaded_viagem_id=None)
                     carregar_listas_base.clear()
                     carregar_despesas_viagem.clear()
                     carregar_todas_viagens_consulta.clear()
@@ -1720,6 +1759,11 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                     carregar_recebimentos_viagem.clear()
                     st.toast(f"Alterações da viagem {codigo_digitado} atualizadas!", icon="✅")
                     st.rerun()
+    except Conflito as exc:
+        if id_viagem_atual and isinstance(exc, EdicaoDesatualizada):
+            st.session_state["_conflito_frete"] = str(exc)
+        carregar_listas_base.clear()
+        st.warning(str(exc))
     except ValueError as exc:
         st.warning(str(exc))
     except IntegrityError:

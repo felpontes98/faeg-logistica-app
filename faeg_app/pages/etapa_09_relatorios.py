@@ -203,6 +203,8 @@ def render(ctx):
                 .sum()
                 .rename(columns={"tipo_despesa": "Categoria", "valor_total": "Total (R$)"})
             )
+            # Manter a soma em Decimal. Só a série enviada ao gráfico usa ponto flutuante.
+            df_chart["Total (R$)"] = df_chart["Total (R$)"].astype(float)
             st.bar_chart(df_chart.set_index("Categoria"), color="#F34D25")
         else:
             st.info("Nenhuma despesa registrada nesta viagem para exibir o gráfico de categorias.")

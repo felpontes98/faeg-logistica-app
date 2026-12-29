@@ -51,7 +51,9 @@ def abrir_rascunho(conteudo_json):
 
 def salvar_rascunho(session, *, id_rascunho, titulo, form, saidas, despesas):
     nome = (titulo or "Rascunho FAEG").strip()[:150]
-    registro = session.get(RascunhoViagem, int(id_rascunho)) if id_rascunho else None
+    registro = session.get(RascunhoViagem, int(id_rascunho), with_for_update=True) if id_rascunho else None
+    if id_rascunho and registro is None:
+        raise ValueError("O rascunho foi removido ou já virou frete. Confira as viagens.")
     if registro is None:
         registro = RascunhoViagem(titulo=nome)
         session.add(registro)

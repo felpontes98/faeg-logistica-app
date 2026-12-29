@@ -43,6 +43,10 @@ from faeg_app.pages.etapa_10_consultas import render as render_etapa_10
 from faeg_app.pages.etapa_11_cadastros import render as render_etapa_11
 
 # As migrações são manuais. Bloquear a abertura antes de ler as fichas.
+from database.connection import engine
+from faeg_app.gravacao import controles_pendencia, verificar_pendencia
+
+verificar_pendencia(st, engine)
 exigir_esquema_compativel()
 aplicar_tema()
 
@@ -90,3 +94,4 @@ with st.container(border=True, key=f"etapa_frete_{numero}"):
     st.markdown('<div class="main-card-marker"></div>', unsafe_allow_html=True)
     RENDERERS[aba_ativa](ctx)
 focar_etapa(numero)
+controles_pendencia(st)
