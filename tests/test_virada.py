@@ -131,6 +131,41 @@ def test_ordem_do_bloqueio():
     assert codigo.index("exigir_acesso(provedor)") < codigo.index("exigir_liberacao(provedor)") < codigo.index("from faeg_app.bootstrap")
 
 
+def test_relogio_da_manutencao_sem_recarga_imediata(monkeypatch):
+    # Simula a montagem síncrona do fragmento e os ciclos disparados pelo navegador.
+    ciclos = []
+
+    def agendar(*, run_every):
+        assert run_every == 15
+
+        def registrar(funcao):
+            ciclos.append(funcao)
+            return funcao
+
+        return registrar
+
+    instante = [v.ABERTURA - v.timedelta(seconds=16)]
+    monkeypatch.setattr(v, "agora", lambda: instante[0])
+    monkeypatch.setattr(v.st, "fragment", agendar)
+    monkeypatch.setattr(v.st, "caption", MagicMock())
+    recarregar = MagicMock()
+    monkeypatch.setattr(v.st, "rerun", recarregar)
+    v._aguardar()
+    instante[0] += v.timedelta(seconds=15)
+    ciclos[-1]()
+    recarregar.assert_not_called()
+
+    instante[0] = v.ABERTURA
+    ciclos[-1]()
+    recarregar.assert_called_once_with()
+    for numero in range(1, 4):
+        v._aguardar()  # nova página com aviso amarelo
+        assert recarregar.call_count == numero
+        instante[0] += v.timedelta(seconds=15)
+        ciclos[-1]()
+        assert recarregar.call_count == numero + 1
+
+
 def test_manutencao_e_abertura_no_streamlit(monkeypatch):
     from streamlit.testing.v1 import AppTest
     import database.connection as db
@@ -150,9 +185,21 @@ def test_manutencao_e_abertura_no_streamlit(monkeypatch):
     app.run(timeout=8)
     assert not app.exception and "Conexão de produção conferida" in app.success[0].value
     assert not any("Acesso à operação" in msg.value for msg in app.success)
+    assert any("a cada 15 segundos" in c.value for c in app.caption)
     instante[0] = v.ABERTURA
     app.run()
     assert not app.exception and not app.success and app.warning
+    assert any("a cada 15 segundos" in c.value for c in app.caption)
+    assert banco.connect.call_count == 2
+    banco.connect.side_effect = OSError("detalhe privado da conexão fictícia")
+    app.run()
+    assert not app.exception and not app.success and app.warning
+    assert "detalhe privado" not in app.warning[0].value
+    assert any("a cada 15 segundos" in c.value for c in app.caption)
+    assert banco.connect.call_count == 3
+    banco.connect.side_effect = None
     banco.connect.return_value.__enter__.return_value = conexao(v.ABERTURA)
     app.run()
     assert not app.exception and app.success[0].value == "Acesso à operação"
+    assert not app.warning and not app.caption and not app.button
+    assert banco.connect.call_count == 4

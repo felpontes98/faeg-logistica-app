@@ -9,6 +9,7 @@ from sqlalchemy import event
 BRASILIA = timezone(timedelta(hours=-3))
 PAUSA = datetime(2026, 12, 31, 18, tzinfo=BRASILIA)
 ABERTURA = datetime(2027, 1, 1, 0, 5, tzinfo=BRASILIA)
+INTERVALO_SEGUNDOS = 15
 _registro = Lock()
 
 
@@ -60,11 +61,22 @@ def _instalar_protecao(fabrica):
             event.listen(fabrica, "before_commit", _proteger_gravacao)
 
 
-@st.fragment(run_every=15)
 def _aguardar():
-    if agora() >= ABERTURA:
-        st.rerun()
-    st.caption("Esta página verifica a liberação automaticamente. Você também pode voltar mais tarde.")
+    # O Streamlit também chama o fragmento ao montar a página. A conferência
+    # já ocorreu nessa execução. Só no próximo ciclo revalidamos a sessão
+    # e o destino, evitando uma sequência de recargas em caso de falha.
+    primeira_execucao = True
+
+    @st.fragment(run_every=INTERVALO_SEGUNDOS)
+    def verificar():
+        nonlocal primeira_execucao
+        if not primeira_execucao and agora() >= ABERTURA:
+            st.rerun()
+        primeira_execucao = False
+        st.caption("Com esta tela aberta, a liberação é verificada automaticamente "
+                   f"a cada {INTERVALO_SEGUNDOS} segundos.")
+
+    verificar()
 
 
 def _manutencao(provedor, pronta):
@@ -80,10 +92,10 @@ def _manutencao(provedor, pronta):
                 st.success("Conexão de produção conferida. Aguardando o horário de abertura.")
             else:
                 st.info("Conferência de produção em andamento.")
-            _aguardar()
         else:
             st.warning("A conferência de produção ainda não foi concluída. "
                        "Os lançamentos continuam bloqueados. Avise o responsável.")
+        _aguardar()
         if st.button("Verificar novamente", key="virada_verificar"):
             st.rerun()
         if st.button("Sair da conta", key="virada_sair"):
