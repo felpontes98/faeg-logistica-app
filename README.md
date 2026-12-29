@@ -1,39 +1,36 @@
 # FAEG — Sistema Web de Gestão Logística
 
-**Soluções Empresariais e Logísticas**
+Sistema web de gestão logística da FAEG para planejar viagens, acompanhar fretes e controlar custos e recebimentos. O projeto é independente e evolui de acordo com as necessidades operacionais e financeiras da FAEG.
 
-Sistema web para gerenciamento operacional e financeiro de fretes individuais e ciclos de transporte. O projeto reúne registros de frota, cargas, clientes, negociações, coletas, entregas, despesas, recebimentos, quilometragem e indicadores em uma plataforma integrada.
+[**Acessar o sistema**](https://testefaeg.streamlit.app/) · [Guia de preenchimento](docs/guia_preenchimento_operacional.md) · [Histórico de alterações](CHANGELOG.md)
 
-Desenvolvemos o MVP para o **Startup Challenge UMC 2026** a partir da planilha que usávamos para controlar as viagens da FAEG.
+O acesso ao aplicativo é restrito a pessoas autorizadas. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
 
-**Aplicação:** [Sistema Web FAEG](https://testefaeg.streamlit.app/)
+## Como o sistema acompanha uma viagem
 
-## Funcionalidades
-
-- **Fretes e ciclos:** cadastro comercial independente por frete, com identificação automática `V`/`FV`, agrupamento de operações e consolidação dos custos compartilhados.
-- **Planejamento e execução:** uma saída operacional pode atender vários fretes, preservando seus dados individuais e contabilizando apenas uma vez os quilômetros planejados e realizados.
-- **Gestão financeira:** valores negociados, parcelas previstas, recebimentos confirmados, despesas e resultados operacionais.
-- **Abastecimentos:** histórico de Diesel e ARLA por veículo, com litros, valores e leitura do odômetro. As estimativas de consumo são apresentadas separadamente das despesas registradas.
-- **Rascunhos:** salvamento parcial e retomada de cadastros não concluídos.
-- **Consultas e relatórios:** indicadores, histórico operacional e exportação em PDF e Excel.
+- **Fretes e ciclos.** Cada frete recebe um código interno `V` e uma identificação comercial `FV`. Vários fretes podem compartilhar uma saída do mesmo ciclo. O fechamento contabiliza uma única vez a distância percorrida e as despesas compartilhadas.
+- **Coleta e entrega.** O operador escolhe a execução da coleta por frete e confirma o local sugerido. A matriz pode contratar o serviço e a filial receber a carga. A atualização da rota respeita as edições manuais.
+- **Cadastros e endereços.** Os cadastros de clientes e locais permitem preencher o endereço pelo CEP ou digitá-lo manualmente. A consulta ao ViaCEP envia apenas os oito dígitos do CEP.
+- **Valores e despesas.** O sistema separa parcelas previstas de recebimentos confirmados e estimativas de consumo de despesas efetivas. O histórico das correções de despesas fica na etapa 7 e na exportação em Excel.
+- **Rascunhos e relatórios.** O operador pode retomar uma ficha incompleta antes de incluí-la nos resultados. O painel e o PDF consolidado usam os mesmos filtros. A exportação da base completa em Excel inclui todos os registros.
 
 ## Fluxo do sistema
 
 | Etapa | Função |
 | --- | --- |
-| 1 — Frota | Identificação da operação, motorista e veículo |
-| 2 — Frete e documentos | Dados do frete, carga, documentação, saídas, KM planejado e odômetros |
-| 3 — Cliente | Contratante do frete |
-| 4 — Negociação | Valores contratados e recebimentos |
-| 5 — Coleta | Local, data e horários |
-| 6 — Entrega | Local, data e horários |
-| 7 — Despesas | Custos de frete, ciclo ou veículo, incluindo abastecimentos |
-| 8 — Fechamento | Conferência dos resultados e atualização da situação do frete |
-| 9 — Relatórios | Indicadores e exportações |
-| 10 — Consultas | Histórico e pesquisa de registros |
-| 11 — Cadastros | Clientes, motoristas, veículos, fornecedores e parâmetros de consumo |
+| 1 — Frota | Identificar a operação, o motorista e o veículo, incluindo Van, HR e tipos históricos |
+| 2 — Frete e documentos | Registrar carga, peso por volume ou total, documentos, saídas, quilômetros planejados e odômetros |
+| 3 — Cliente | Identificar o contratante do frete |
+| 4 — Negociação | Acompanhar valores contratados, parcelas e recebimentos |
+| 5 — Coleta | Escolher coleta própria ou de terceiros e conferir local, data e horários |
+| 6 — Entrega | Conferir destino, data, horários e janela contratada |
+| 7 — Despesas | Registrar e corrigir despesas de frete, ciclo ou veículo, incluindo abastecimentos |
+| 8 — Fechamento | Conferir o resultado e atualizar a situação do frete |
+| 9 — Relatórios | Analisar indicadores e gerar relatórios |
+| 10 — Consultas | Pesquisar registros e consultar o histórico das viagens |
+| 11 — Cadastros | Gerenciar motoristas, veículos, clientes, locais, fornecedores e parâmetros de consumo |
 
-As saídas são registradas na **Etapa 2**. O fechamento utiliza os registros operacionais e financeiros já cadastrados, sem exigir novo lançamento de quilômetros ou odômetros. O procedimento está descrito no [guia de preenchimento](docs/guia_preenchimento_operacional.md).
+As saídas e os odômetros são registrados na **etapa 2**. A **etapa 8** usa essas informações para conferir a quilometragem de cada operação e a situação financeira de cada frete.
 
 ## Tecnologias e arquitetura
 
@@ -42,35 +39,44 @@ As saídas são registradas na **Etapa 2**. O fechamento utiliza os registros op
 | Interface | Python e Streamlit |
 | Persistência | PostgreSQL (Neon) e SQLAlchemy ORM |
 | Tratamento de dados | Pandas e OpenPyXL |
-| Relatórios | Exportação PDF e Excel |
+| Relatórios | PDF e Excel |
 | Testes | pytest e GitHub Actions |
-
-Na Etapa 7, registramos e corrigimos despesas de fretes, ciclos e veículos. O histórico das correções fica disponível na própria etapa e na exportação Excel.
 
 A aplicação possui 11 módulos de interface em [`faeg_app/pages/`](faeg_app/pages/), serviços compartilhados em [`faeg_app/`](faeg_app/), componentes de operação em [`views/`](views/) e regras de persistência em [`database/`](database/). O modelo de dados contém **20 tabelas ORM**.
 
-A [documentação técnica](docs/README.md) inclui requisitos, regras de negócio, diagramas UML, modelo de dados e testes.
-
 ## Instalação local
 
-São necessários Python 3.11 ou superior e PostgreSQL de desenvolvimento configurado em `DATABASE_URL`. Antes de abrir, confira as 20 tabelas, as [migrações V018 e V019](docs/V018_plano.md) e o acesso restrito aos operadores.
+Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 20 tabelas e conferir as [migrações V018 e V019](docs/V018_plano.md). A aplicação interrompe o carregamento se a estrutura for incompatível.
+
+No Windows, abra o PowerShell na raiz do projeto.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-# Configurar DATABASE_URL no arquivo .env do ambiente de desenvolvimento.
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+```
+
+No Linux ou macOS, execute a sequência equivalente na raiz do projeto.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp -n .env.example .env
+```
+
+Configure `DATABASE_URL` no arquivo local `.env` com a conexão de desenvolvimento. Em seguida, inicie o aplicativo.
+
+```shell
 python -m streamlit run app.py
 ```
 
-Linux/macOS: ativar o ambiente com `source .venv/bin/activate` e copiar as configurações com `cp .env.example .env`.
-
-A abertura confere a estrutura e interrompe o carregamento em caso de incompatibilidade. Consulte o [guia de execução](docs/guia_execucao.md) para preparação do banco, publicação e recuperação.
-
 ### Testes automatizados
 
-```powershell
+Instale as dependências de desenvolvimento e execute as verificações. Para usar a mesma base em memória da integração contínua, defina `DATABASE_URL` como `sqlite:///:memory:` no terminal de testes.
+
+```shell
 python -m pip install -r requirements-dev.txt
 python -m compileall -q app.py faeg_app database views tests
 python -m pytest -q tests
@@ -85,7 +91,16 @@ python -m pytest -q tests
 - [Plano de testes](docs/plano_testes.md) e [histórico de alterações](CHANGELOG.md)
 - [Política de segurança](SECURITY.md) e [licenciamento](docs/licenciamento.md)
 
-## Equipe
+## Histórico do projeto
+
+O sistema nasceu da planilha de controle de viagens da FAEG. O MVP foi desenvolvido para o Startup Challenge UMC 2026, conforme a [ata de abertura](docs/reunioes/reuniao_01_kickoff.md). Com o encerramento do evento, o desenvolvimento passou a seguir de forma independente, sem vínculo atual com o desafio.
+
+| Versão | Data do código | Marco |
+| --- | --- | --- |
+| [`v1.0.0`](https://github.com/felpontes98/faeg-logistica-app/tree/v1.0.0) | 29/12/2026 | Primeira versão independente da FAEG, com melhorias no preenchimento, nas validações, nos relatórios e na interface |
+| [`mvp-umc-2026`](https://github.com/felpontes98/faeg-logistica-app/tree/mvp-umc-2026) | 26/11/2026 | Última revisão do MVP registrada em novembro |
+
+## Créditos
 
 - **Felipe Pontes** — desenvolvimento de software.
 - **Larissa do Espírito Santo** — desenvolvimento de software.
@@ -94,5 +109,3 @@ python -m pytest -q tests
 ## Licenciamento
 
 As contribuições originais posteriores à mudança de política seguem o aviso de [direitos reservados](LICENSE). Os materiais anteriormente disponibilizados sob MIT permanecem sujeitos aos termos daquela licença, disponíveis em [`licenses/`](licenses/). O histórico está documentado em [licenciamento](docs/licenciamento.md).
-
-No fechamento, conferimos a quilometragem física de cada operação e a situação financeira de cada frete. A frota admite Van, HR e os tipos históricos cadastrados.
