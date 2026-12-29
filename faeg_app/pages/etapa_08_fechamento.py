@@ -5,6 +5,7 @@ from html import escape
 import streamlit as st
 
 from database.connection import SessionLocal
+from faeg_app.recebimentos import centavos, excede
 from database.models import Viagem
 from faeg_app.core import (
     OPCOES_SITUACAO_OPERACAO,
@@ -286,9 +287,9 @@ def render(ctx):
 
     st.markdown('<div class="sec-subtitle">Situação dos Recebimentos Efetivos do Frete</div>', unsafe_allow_html=True)
     reais_recebidos = sum(
-        r["valor_recebido"] for r in carregar_recebimentos_viagem(viagem_sel_id)
+        centavos(r["valor_recebido"]) for r in carregar_recebimentos_viagem(viagem_sel_id)
         if not r["cancelado"]
-    )
+    ) / 100
     exibir_indicadores(
         [
             ("NEGOCIADO", fmt_brl(v_neg_dre)),
@@ -299,7 +300,7 @@ def render(ctx):
     )
     if viagem_sel_id == 0:
         st.caption("Para registrar pagamentos efetivos na Etapa 4, primeiro salve o frete.")
-    elif reais_recebidos > v_neg_dre + 0.01:
+    elif excede(v_neg_dre, reais_recebidos):
         st.warning("O total recebido supera o valor negociado. Confira os lançamentos e o contrato.")
 
     if get_campo("tipo_viagem", "Individual") == "Ciclo":
@@ -363,7 +364,7 @@ def render(ctx):
                         for i in previa["fretes"]
                     ]),
                     hide_index=True,
-                    use_container_width=True,
+                    width="stretch",
                 )
             if previa["qtd_financeiros_legados_ambiguos"]:
                 st.warning(

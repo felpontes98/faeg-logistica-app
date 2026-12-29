@@ -10,6 +10,7 @@ flowchart TB
         GH["GitHub - repositório"]
         ST["Hospedagem Streamlit"]
         DB[("Neon - PostgreSQL")]
+        CEP["ViaCEP"]
     end
     USER["Navegador do operador"]
     IDE --> GIT
@@ -17,8 +18,9 @@ flowchart TB
     GH -->|"Publicação configurada"| ST
     USER <-->|"HTTPS"| ST
     ST <-->|"Conexão SQLAlchemy"| DB
+    ST -->|"Consulta HTTPS por CEP"| CEP
 ```
 
 - O GitHub armazena o código. O provedor Streamlit executa a aplicação e utiliza a `DATABASE_URL` configurada fora do repositório.
-- A publicação do código, a inicialização da aplicação e a sincronização do banco constituem etapas distintas do ciclo de implantação.
+- A migração manual antecede a publicação. A inicialização apenas confere a estrutura.
 - A hospedagem e os controles de infraestrutura são configurados no ambiente de execução. A autenticação por perfil integra o planejamento técnico.

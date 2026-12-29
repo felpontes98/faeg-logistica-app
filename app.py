@@ -9,16 +9,18 @@ import streamlit as st
 # Deve ocorrer antes dos demais comandos Streamlit.
 st.set_page_config(
     page_title="FAEG - Gestão Logística e Operacional",
-    page_icon="🟧",
+    page_icon="🚚",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
-from faeg_app.bootstrap import inicializar_banco_uma_vez
+from faeg_app.bootstrap import exigir_esquema_compativel
 from faeg_app.context import PageContext
 from faeg_app.core import carregar_estado_viagem, carregar_listas_base
 from faeg_app.layout import render_sidebar, render_top_context
+from faeg_app.vinculos_ui import preparar_vinculos, focar_etapa
 from faeg_app.theme import aplicar_tema
+from faeg_app.cep import consultar_viacep
 from faeg_app.pages.etapa_01_frota import render as render_etapa_01
 from faeg_app.pages.etapa_02_frete_documentos import render as render_etapa_02
 from faeg_app.pages.etapa_03_cliente import render as render_etapa_03
@@ -31,11 +33,14 @@ from faeg_app.pages.etapa_09_relatorios import render as render_etapa_09
 from faeg_app.pages.etapa_10_consultas import render as render_etapa_10
 from faeg_app.pages.etapa_11_cadastros import render as render_etapa_11
 
-# Inicialização do esquema declarativo, após a configuração do Streamlit.
-inicializar_banco_uma_vez(schema_v=17)
+# As migrações são manuais. Bloquear a abertura antes de ler as fichas.
+exigir_esquema_compativel()
 aplicar_tema()
 
 # Dados de referência compartilhados pelas 11 etapas da interface.
+if ("_pedido_coleta" in st.session_state or st.session_state.pop("_reler_cadastros", False)
+        or st.session_state.get("loaded_viagem_id") != st.session_state.get("viagem_ativa_id", 0)):
+    carregar_listas_base.clear()
 motoristas_db, veiculos_db, clientes_db, locais_db, fornecedores_db, viagens_db = carregar_listas_base()
 if "viagem_ativa_id" not in st.session_state:
     st.session_state["viagem_ativa_id"] = 0
@@ -51,6 +56,7 @@ ctx = PageContext(
     viagens_db=viagens_db,
     viagem_sel_id=viagem_sel_id,
 )
+preparar_vinculos(ctx)
 aba_ativa, ctx.prox_cod_sidebar, ctx.menu_itens = render_sidebar(ctx)
 render_top_context(ctx)
 
@@ -66,9 +72,11 @@ RENDERERS = {
     '8. Fechamento Final': render_etapa_08,
     '9. Relatórios / Exportar': render_etapa_09,
     '10. Consultas Gerais': render_etapa_10,
-    '11. Cadastros Gerais': render_etapa_11,
+    '11. Cadastros Gerais': lambda contexto: render_etapa_11(contexto, consultar_cep=consultar_viacep),
 }
 
-with st.container(border=True):
+numero = ctx.menu_itens.index(aba_ativa) + 1
+with st.container(border=True, key=f"etapa_frete_{numero}"):
     st.markdown('<div class="main-card-marker"></div>', unsafe_allow_html=True)
     RENDERERS[aba_ativa](ctx)
+focar_etapa(numero)

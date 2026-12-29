@@ -2,6 +2,14 @@
 
 A aplicação mantém 11 etapas, com cadastro de informações operacionais e comerciais antes do fechamento. Cada quilômetro, odômetro ou despesa possui um local de registro.
 
+## Atalhos e conferência
+
+- Em Cadastros, informe o CEP e saia do campo. A consulta envia apenas os oito dígitos ao [ViaCEP](https://viacep.com.br/). Se necessário, complete manualmente. Confira o número e o complemento antes de salvar.
+- Mantenha a matriz como contratante quando ela fez o pedido. Confirme o local sugerido ou escolha a coleta. Selecione a filial na entrega. Ao trocar o local, confira a cidade e a UF. Preserve o texto manual ou aceite a nova sugestão.
+- Em Frete e Docs, confira se o peso representa um volume ou a carga total. Se adiar a seleção de saída, faça o vínculo quando souber qual saída utilizar.
+- Escolha a execução da coleta em cada frete, independentemente do motorista e do local. Preencha os dois limites da janela de entrega somente se ela foi contratada. Registre o horário real após o evento.
+- Confira o frete ativo antes de registrar um recebimento. Após uma falha de conexão, confira os lançamentos antes de repetir. O painel filtrado e o PDF consolidado usam o mesmo recorte. O Excel da base completa inclui também os demais registros.
+
 ## Sequência de preenchimento
 
 | Etapa | Informações |

@@ -1,11 +1,54 @@
-"""Inicialização de esquema, chamada após st.set_page_config()."""
+"""Conferência de metadados na abertura. Nenhuma migração é executada aqui."""
 import streamlit as st
+from sqlalchemy import String, Time, VARCHAR, inspect
+from sqlalchemy.exc import SQLAlchemyError
 
-from database.models import sincronizar_colunas_banco
+from database.connection import Base, engine
+from database import models  # Registra os modelos em Base.metadata.
 
 
-@st.cache_resource(show_spinner=False)
-def inicializar_banco_uma_vez(schema_v=17):
-    """Sincroniza tabelas e colunas previstas pelos modelos atuais."""
-    sincronizar_colunas_banco()
+JANELA = ("janela_entrega_inicio", "janela_entrega_fim")
+
+
+def conferir_estrutura(inspetor, tabelas):
+    """Conferir os campos e os contratos de V018 e V019 antes de abrir o sistema."""
+    if inspetor.dialect.name == "postgresql" and inspetor.default_schema_name != "public":
+        return False
+    catalogo = inspetor.get_multi_columns(filter_names=list(tabelas))
+    for nome, tabela in tabelas.items():
+        campos = {c["name"]: c for c in catalogo.get((None, nome), ())}
+        if not set(tabela.columns.keys()).issubset(campos):
+            return False
+        if nome == "viagens":
+            execucao = campos.get("execucao_coleta")
+            if (not execucao or type(execucao.get("type")) not in (String, VARCHAR)
+                    or execucao["type"].length != 12 or not execucao.get("nullable")
+                    or any(execucao.get(k) is not None for k in ("default", "computed", "identity"))):
+                return False
+            for chave in JANELA:
+                coluna = campos.get(chave)
+                if not coluna or not coluna["nullable"] or coluna.get("default") is not None:
+                    return False
+                tipo = coluna["type"]
+                if (not isinstance(tipo, Time) or tipo.timezone
+                        or getattr(tipo, "precision", None) not in (None, 6)
+                        or coluna.get("computed") is not None or coluna.get("identity") is not None):
+                    return False
+    return "viagens" in tabelas
+
+
+@st.cache_resource(show_spinner=False, ttl=60)
+def _verificar():
+    # Só armazenar sucesso. Uma falha deve poder ser reavaliada na próxima tentativa.
+    if not conferir_estrutura(inspect(engine), Base.metadata.tables):
+        raise ValueError("Estrutura incompatível com V018 ou V019")
     return True
+
+
+def exigir_esquema_compativel():
+    try:
+        _verificar()
+    except (SQLAlchemyError, ValueError, NotImplementedError):
+        st.error("Não foi possível confirmar a estrutura V018 e V019. Confira o ambiente e as migrações "
+                 "antes de abrir os fretes.")
+        st.stop()

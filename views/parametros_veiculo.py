@@ -20,7 +20,7 @@ def render_parametros_consumo(veiculos):
             registro = db.get(ParametroConsumoVeiculo, selecionado)
             media_atual = float(registro.km_por_litro) if registro else 10.0
             preco_atual = float(registro.preco_litro_referencia) if registro else 6.0
-        with st.form(f"form_consumo_referencia_{selecionado}"):
+        with st.form(f"form_consumo_referencia_{selecionado}", enter_to_submit=False):
             a,b = st.columns(2)
             media = a.number_input("MÉDIA DE REFERÊNCIA (KM/L)", min_value=0.01,
                 value=media_atual, step=0.1, format="%.2f")

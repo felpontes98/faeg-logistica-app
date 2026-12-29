@@ -4,15 +4,15 @@ import streamlit as st
 from faeg_app.core import (
     formatar_rotulo_cliente,
     get_campo,
-    on_cliente_select_change,
+    formatar_rotulo_local,
     render_navegacao_rodape,
 )
+from faeg_app.vinculos_ui import alterar_cliente, painel_coleta
 
 
 def render(ctx):
     MENU_ITENS = ctx.menu_itens
     clientes_db = ctx.clientes_db
-    locais_db = ctx.locais_db
 
     st.markdown(
         """
@@ -37,8 +37,7 @@ def render(ctx):
         index=idx_cli,
         format_func=lambda x: cli_ops[x],
         key="w_cli_id",
-        on_change=on_cliente_select_change,
-        args=(locais_db,),
+        on_change=alterar_cliente,
     )
     cli_obj = next((c for c in clientes_db if c["id_cliente"] == cli_sel), None)
 
@@ -79,4 +78,6 @@ def render(ctx):
         key=f"prev_cli_email_{cli_sel}",
     )
 
+    clientes = {c["id_cliente"]: c for c in clientes_db}
+    painel_coleta(ctx, lambda local: formatar_rotulo_local(local, clientes))
     render_navegacao_rodape(2, MENU_ITENS)

@@ -3,14 +3,15 @@ from html import escape
 
 import streamlit as st
 
-from datetime import date
+from faeg_app import coleta
+from faeg_app.agenda_ui import painel_horarios
 from faeg_app.core import (
     formatar_rotulo_local,
     get_campo,
-    on_local_select_change,
     render_navegacao_rodape,
-    sync_campo,
 )
+from faeg_app.vinculos_ui import painel_execucao, selecionar_local
+from faeg_app.rotas_ui import painel_rota, previa_local
 
 
 def render(ctx):
@@ -42,27 +43,14 @@ def render(ctx):
         index=idx_col,
         format_func=lambda x: loc_ops[x],
         key="w_col_id",
-        on_change=on_local_select_change,
-        args=("w_col_id", "col_id", locais_db),
+        on_change=selecionar_local,
+        args=("w_col_id", get_campo("_contexto_coleta"), locais_db),
     )
     col_obj = next((l for l in locais_db if l["id_local"] == col_sel), None)
 
-    lc1, lc2, lc3, lc4 = st.columns([0.9, 2.3, 1.3, 0.55])
-    lc1.text_input("CEP", value=(col_obj.get("cep") or "") if col_obj else "", disabled=True, key=f"p_col_cep_{col_sel}")
-    lc2.text_input(
-        "ENDEREÇO COMPLETO",
-        value=(col_obj.get("endereco_completo") or "") if col_obj else "",
-        disabled=True,
-        key=f"p_col_end_{col_sel}",
-    )
-    lc3.text_input(
-        "CIDADE",
-        value=(col_obj.get("cidade") or "") if col_obj else "",
-        disabled=True,
-        key=f"p_col_cid_{col_sel}",
-    )
-    lc4.text_input("UF", value=(col_obj.get("uf") or "") if col_obj else "", disabled=True, key=f"p_col_uf_{col_sel}")
-
+    if col_obj:
+        st.caption(coleta.relacao_local(get_campo("cli_id"), col_obj, cli_map_local))
+    previa_local("col", col_sel, col_obj)
     if col_obj and (col_obj.get("contato_portaria") or col_obj.get("restricao_horario")):
         st.markdown(
             f"""
@@ -74,32 +62,8 @@ def render(ctx):
             unsafe_allow_html=True,
         )
 
-    st.markdown('<div class="sec-subtitle">Horários da Operação de Coleta</div>', unsafe_allow_html=True)
-    hc1, hc2, hc3, _ = st.columns([1.15, 1.0, 1.0, 1.3])
-    with hc1:
-        st.date_input(
-            "DATA COLETA",
-            value=get_campo("data_coleta", date.today()),
-            format="DD/MM/YYYY",
-            key="w_data_coleta",
-            on_change=sync_campo,
-            args=("w_data_coleta", "data_coleta"),
-        )
-    with hc2:
-        st.time_input(
-            "HORA PLANEJADA",
-            value=get_campo("hora_plan_col"),
-            key="w_hora_plan_col",
-            on_change=sync_campo,
-            args=("w_hora_plan_col", "hora_plan_col"),
-        )
-    with hc3:
-        st.time_input(
-            "HORA REAL",
-            value=get_campo("hora_real_col"),
-            key="w_hora_real_col",
-            on_change=sync_campo,
-            args=("w_hora_real_col", "hora_real_col"),
-        )
+    painel_execucao(ctx)
+    painel_rota("rota_origem")
+    painel_horarios(ctx, 5)
 
     render_navegacao_rodape(4, MENU_ITENS)

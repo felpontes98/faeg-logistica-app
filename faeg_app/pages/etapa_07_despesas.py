@@ -201,7 +201,7 @@ def render(ctx):
                         for d in reversed(historico_desp_ciclo)
                     ]),
                     hide_index=True,
-                    use_container_width=True,
+                    width="stretch",
                 )
                 ativas_ciclo = [d for d in historico_desp_ciclo if not d["cancelado"]]
                 exibir_indicadores(
@@ -296,7 +296,7 @@ def render(ctx):
                         "Data Atribuição": d["data_atribuicao"].strftime("%d/%m/%Y") if d["data_atribuicao"] else None,
                     }
                     for d in reversed(pendentes_veiculo)
-                ]), hide_index=True, use_container_width=True,
+                ]), hide_index=True, width="stretch",
             )
             editaveis = {**pendentes_ativos, **despesas_atribuidas}
             if editaveis:
@@ -483,7 +483,7 @@ def render(ctx):
                         "Justificativa": e["motivo"],
                     }
                     for e in reversed(historico_movimentacoes)
-                ]), hide_index=True, use_container_width=True)
+                ]), hide_index=True, width="stretch")
         else:
             st.info("Nenhuma despesa provisória vinculada a veículos.")
 
@@ -519,7 +519,7 @@ def render(ctx):
                         "Observação": a["observacao"],
                     }
                     for a in reversed(abast_historico)
-                ]), hide_index=True, use_container_width=True)
+                ]), hide_index=True, width="stretch")
                 st.caption(
                     "KM/L e R$/KM são apenas indicadores entre dois registros consecutivos "
                     "de Diesel do mesmo veículo. Abastecimentos parciais, registros faltantes "
@@ -532,7 +532,7 @@ def render(ctx):
             edicoes = consultar_edicoes(db, limite=30)
         if edicoes:
             st.caption("Campos alterados nas últimas 30 edições.")
-            st.dataframe(pd.DataFrame(edicoes), hide_index=True, use_container_width=True)
+            st.dataframe(pd.DataFrame(edicoes), hide_index=True, width="stretch")
         else:
             st.info("Nenhuma despesa salva foi editada.")
 

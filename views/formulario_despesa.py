@@ -89,7 +89,8 @@ def _novo_destino(ctx, ciclos, veiculos):
                                     format_func=ciclos.get, key="desp_ciclo_destino_unico")
         return tipo, id_ciclo, placa if not viagem else None, id_ciclo
     if tipo == "Veículo":
-        placa = st.selectbox("Veículo da despesa", list(veiculos),
+        placa = st.selectbox("Veículo da despesa", list(veiculos), index=None,
+                             placeholder="Selecione o veículo",
                              format_func=veiculos.get, key="desp_veiculo_destino_unico")
         return tipo, placa, placa, None
     return tipo, viagem, placa, id_ciclo
@@ -126,13 +127,16 @@ def _campos(padrao, prefixo, versao, fornecedores, veiculos, veiculo_fixo):
                                           help="Use zero quando a leitura estiver indisponível.",
                                           key=f"{prefixo}_odometro_abastecimento_{versao}") or None
         if veiculo_fixo is not None:
-            placa = veiculo_fixo
+            placa = veiculo_fixo if veiculo_fixo in veiculos else None
             st.caption("Veículo do abastecimento · " + veiculos.get(placa, "selecione a placa na Etapa 1"))
         elif veiculos:
             preferido = padrao.get("id_veiculo_abast") or get_campo("vei_id")
             ids = list(veiculos)
-            placa = st.selectbox("Veículo abastecido", ids, index=ids.index(preferido) if preferido in ids else 0,
-                                 format_func=veiculos.get, key=f"{prefixo}_veiculo_abast_ciclo")
+            if preferido and preferido not in ids:
+                st.warning(f"Veículo anterior #{preferido} indisponível. Confirme a placa abastecida.")
+            placa = st.selectbox("Veículo abastecido", ids, index=ids.index(preferido) if preferido in ids else None,
+                                 placeholder="Selecione a placa abastecida",
+                                 format_func=veiculos.get, key=f"{prefixo}_veiculo_abast_ciclo_{preferido}_{versao}")
     data = st.date_input("Data do abastecimento" if combustivel else "Data da despesa",
                          value=padrao.get("data_despesa") if padrao else date.today(), format="DD/MM/YYYY",
                          key=f"{prefixo}_data_unica")
@@ -179,6 +183,14 @@ def render_formulario_despesa(ctx, ciclos, veiculos):
             st.caption("O custo entra uma vez no resultado do ciclo.")
     versao = st.session_state.get("versao_campos_despesa", 0)
     dados = _campos(padrao, prefixo, versao, ctx.fornecedores_db, veiculos, veiculo_fixo)
+    if (tipo == "Veículo" and titular not in veiculos) or (
+        dados["tipo_despesa"] in COMBUSTIVEIS and dados["id_veiculo_abast"] not in veiculos
+    ):
+        st.warning("Escolha um veículo disponível antes de registrar a despesa.")
+        if edicao and st.button("Voltar sem salvar", key="fechar_edicao_despesa"):
+            st.session_state.pop("edicao_despesa")
+            st.rerun()
+        return
     coincidencias = []
     confirmados = []
     if id_ciclo and financeiro != "Veículo" and dados["valor_total"] > 0:

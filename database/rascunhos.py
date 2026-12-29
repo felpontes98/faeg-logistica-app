@@ -8,7 +8,8 @@ from datetime import date, datetime, time
 from database.models import RascunhoViagem
 
 DATAS_FORM = {"data_op", "data_coleta", "data_entrega", "data_adiant", "data_saldo"}
-HORAS_FORM = {"hora_plan_col", "hora_real_col", "hora_plan_ent", "hora_real_ent"}
+HORAS_FORM = {"hora_plan_col", "hora_real_col", "hora_plan_ent", "hora_real_ent",
+              "janela_entrega_inicio", "janela_entrega_fim"}
 
 
 def _convert_datetime(value):
@@ -25,12 +26,17 @@ def empacotar_rascunho(form, saidas, despesas):
 def abrir_rascunho(conteudo_json):
     dados = json.loads(conteudo_json)
     form = dict(dados.get("form") or {})
-    for campo in DATAS_FORM:
-        if isinstance(form.get(campo), str) and form[campo]:
-            form[campo] = date.fromisoformat(form[campo])
-    for campo in HORAS_FORM:
-        if isinstance(form.get(campo), str) and form[campo]:
-            form[campo] = time.fromisoformat(form[campo])
+    for campo in DATAS_FORM | HORAS_FORM:
+        valor = form.get(campo)
+        if valor is None:
+            continue
+        if not isinstance(valor, str):
+            raise ValueError("Formato inválido de data ou hora no rascunho.")
+        tipo = date if campo in DATAS_FORM else time
+        convertido = tipo.fromisoformat(valor.strip()) if valor.strip() else None
+        if isinstance(convertido, time) and convertido.tzinfo is not None:
+            raise ValueError("O frete usa horários locais sem fuso.")
+        form[campo] = convertido
     saidas = dados.get("saidas") or []
     for saida in saidas:
         for campo in ("data_inicio", "data_fim"):

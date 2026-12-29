@@ -1,6 +1,7 @@
 """Etapa 1 — Cadastro da frota e identificação da operação do Sistema Web FAEG."""
 import streamlit as st
 
+from faeg_app import coleta
 from database.importador_planilha import preparar_previa_importacao_faeg
 from datetime import date
 from faeg_app.core import (
@@ -65,7 +66,7 @@ def render(ctx):
                 )
 
                 if analise.get("preview_df") is not None and not analise["preview_df"].empty:
-                    st.dataframe(analise["preview_df"], use_container_width=True, hide_index=True)
+                    st.dataframe(analise["preview_df"], width="stretch", hide_index=True)
 
                 with st.expander("🔎 Conferência dos fechamentos e possíveis divergências", expanded=True):
                     st.caption(
@@ -77,7 +78,7 @@ def render(ctx):
                     )
                     fechamento_df = analise.get("preview_fechamentos_df")
                     if fechamento_df is not None and not fechamento_df.empty:
-                        st.dataframe(fechamento_df, use_container_width=True, hide_index=True)
+                        st.dataframe(fechamento_df, width="stretch", hide_index=True)
                     if resumo_pl["fretes_sem_fechamento"]:
                         st.info(
                             f"Fretes sem linha posterior de fechamento: "
@@ -91,7 +92,7 @@ def render(ctx):
                 st.button(
                     "Confirmar Importação no Banco (temporariamente indisponível)",
                     key="btn_confirmar_import_planilha",
-                    use_container_width=True,
+                    width="stretch",
                     disabled=True,
                     help="A rotina de gravação aguarda a correção dos vínculos de fretes e ciclos.",
                 )
@@ -170,6 +171,10 @@ def render(ctx):
             disabled=True,
             key=f"prev_cat_{mot_sel}",
         )
+
+    if mot_obj:
+        st.text("Vínculo do motorista · " + (coleta.vinculo(mot_obj) or "Não informado"))
+    st.caption("Execução escolhida na etapa 5 · " + coleta.rotulo(get_campo("execucao_coleta")))
 
     st.markdown('<div class="sec-subtitle">Dados do Veículo</div>', unsafe_allow_html=True)
     vei_ops = {0: "Selecione o veículo..."}

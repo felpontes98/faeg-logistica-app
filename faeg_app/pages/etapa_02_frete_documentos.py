@@ -9,6 +9,8 @@ from faeg_app.core import (
     to_int,
 )
 from database.identificacao_fretes import previsualizar_frete
+from faeg_app.rotas_ui import campo_rota, painel_rota, revisar_historico
+from faeg_app.peso_ui import painel_peso
 
 
 def render(ctx):
@@ -45,23 +47,12 @@ def render(ctx):
             args=("w_tipo_frete", "tipo_frete"),
         )
     with f3:
-        st.text_input(
-            "ORIGEM (CIDADE / UF)",
-            value=get_campo("rota_origem", ""),
-            placeholder="Ex: Suzano/SP",
-            key="w_rota_origem",
-            on_change=sync_campo,
-            args=("w_rota_origem", "rota_origem"),
-        )
+        campo_rota("rota_origem", "Ex: Suzano/SP")
     with f4:
-        st.text_input(
-            "DESTINO (CIDADE / UF)",
-            value=get_campo("rota_destino", ""),
-            placeholder="Ex: Rio de Janeiro/RJ",
-            key="w_rota_destino",
-            on_change=sync_campo,
-            args=("w_rota_destino", "rota_destino"),
-        )
+        campo_rota("rota_destino", "Ex: Rio de Janeiro/RJ")
+    painel_rota("rota_origem")
+    painel_rota("rota_destino")
+    revisar_historico()
     # A operação física é lançada uma só vez, tanto no Individual como no Ciclo.
     from views.percurso_etapa2 import render_percurso
     render_percurso(ctx)
@@ -80,7 +71,7 @@ def render(ctx):
             })
 
     st.markdown('<div class="sec-subtitle">Detalhes da Carga</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns([2.4, 1.0, 1.0, 1.2])
+    c1, c2, c3 = st.columns([2.4, 1.0, 1.0])
     with c1:
         st.text_input(
             "TIPO DE MATERIAL",
@@ -111,17 +102,7 @@ def render(ctx):
             on_change=sync_campo,
             args=("w_volume_m3", "volume_m3"),
         )
-    with c4:
-        st.number_input(
-            "PESO BRUTO (KG)",
-            min_value=0.0,
-            step=100.0,
-            format="%.2f",
-            value=to_float(get_campo("peso_kg", 0.0)),
-            key="w_peso_kg",
-            on_change=sync_campo,
-            args=("w_peso_kg", "peso_kg"),
-        )
+    painel_peso()
 
     st.markdown('<div class="sec-subtitle">Documentos Fiscais</div>', unsafe_allow_html=True)
     d1, d2, d3, d4 = st.columns(4)

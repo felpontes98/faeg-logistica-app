@@ -3,13 +3,13 @@ from html import escape
 
 import streamlit as st
 
-from datetime import date
+from faeg_app.agenda_ui import painel_horarios
+from faeg_app.rotas_ui import painel_rota, previa_local
 from faeg_app.core import (
     formatar_rotulo_local,
     get_campo,
     on_local_select_change,
     render_navegacao_rodape,
-    sync_campo,
 )
 
 
@@ -43,26 +43,11 @@ def render(ctx):
         format_func=lambda x: loc_ops[x],
         key="w_ent_id",
         on_change=on_local_select_change,
-        args=("w_ent_id", "ent_id", locais_db),
+        args=(locais_db,),
     )
     ent_obj = next((l for l in locais_db if l["id_local"] == ent_sel), None)
 
-    le1, le2, le3, le4 = st.columns([0.9, 2.3, 1.3, 0.55])
-    le1.text_input("CEP", value=(ent_obj.get("cep") or "") if ent_obj else "", disabled=True, key=f"p_ent_cep_{ent_sel}")
-    le2.text_input(
-        "ENDEREÇO COMPLETO",
-        value=(ent_obj.get("endereco_completo") or "") if ent_obj else "",
-        disabled=True,
-        key=f"p_ent_end_{ent_sel}",
-    )
-    le3.text_input(
-        "CIDADE",
-        value=(ent_obj.get("cidade") or "") if ent_obj else "",
-        disabled=True,
-        key=f"p_ent_cid_{ent_sel}",
-    )
-    le4.text_input("UF", value=(ent_obj.get("uf") or "") if ent_obj else "", disabled=True, key=f"p_ent_uf_{ent_sel}")
-
+    previa_local("ent", ent_sel, ent_obj)
     if ent_obj and (ent_obj.get("contato_portaria") or ent_obj.get("restricao_horario")):
         st.markdown(
             f"""
@@ -74,32 +59,7 @@ def render(ctx):
             unsafe_allow_html=True,
         )
 
-    st.markdown('<div class="sec-subtitle">Horários da Operação de Entrega</div>', unsafe_allow_html=True)
-    he1, he2, he3, _ = st.columns([1.15, 1.0, 1.0, 1.3])
-    with he1:
-        st.date_input(
-            "DATA ENTREGA",
-            value=get_campo("data_entrega", date.today()),
-            format="DD/MM/YYYY",
-            key="w_data_entrega",
-            on_change=sync_campo,
-            args=("w_data_entrega", "data_entrega"),
-        )
-    with he2:
-        st.time_input(
-            "HORA PLANEJADA",
-            value=get_campo("hora_plan_ent"),
-            key="w_hora_plan_ent",
-            on_change=sync_campo,
-            args=("w_hora_plan_ent", "hora_plan_ent"),
-        )
-    with he3:
-        st.time_input(
-            "HORA REAL",
-            value=get_campo("hora_real_ent"),
-            key="w_hora_real_ent",
-            on_change=sync_campo,
-            args=("w_hora_real_ent", "hora_real_ent"),
-        )
+    painel_rota("rota_destino")
+    painel_horarios(ctx, 6)
 
     render_navegacao_rodape(5, MENU_ITENS)

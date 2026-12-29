@@ -2,7 +2,7 @@
 import os,sys,types
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from datetime import date
+from datetime import date, time
 os.environ["DATABASE_URL"]="sqlite:///:memory:"
 class CacheDummy:
     def __call__(self,*args,**kwargs):
@@ -29,13 +29,21 @@ with SessionLocal() as db:
     m=Motorista(nome_completo='Motorista Teste',cpf='99887766',cnh_numero='7654321')
     v=Veiculo(descricao_marca='Peugeot Expert',placa='TEST001')
     c=Cliente(razao_social='FAEG CLIENTE',cnpj_cpf='1234567890001')
-    l1=Local(nome_local='Local A'); l2=Local(nome_local='Local B')
+    l1=Local(nome_local='Local A',cidade='Alfa',uf='SP')
+    l2=Local(nome_local='Local B',cidade='Zeta',uf='MG')
     db.add_all([m,v,c,l1,l2]);db.commit()
     mid=m.id_motorista;vid=v.id_veiculo;cid=c.id_cliente;oid=l1.id_local;did=l2.id_local
 from faeg_app.core import salvar_viagem_completa
+from faeg_app.vinculos import atualizar_local, registrar_coleta
+
+def confirmar_rota(form):
+    registrar_coleta(form, dict(id_local=oid, nome_local='Local A', cidade='Alfa', uf='SP'))
+    atualizar_local(form, 'rota_destino', dict(id_local=did, nome_local='Local B', cidade='Zeta', uf='MG'))
+
 st.session_state['form_data']={'id_viagem_label':'V1','saida_coleta_ref':'p:teste-primeira','tipo_viagem':'Ciclo',
      'ciclo_nome':'Ciclo 001','mot_id':mid,'vei_id':vid,'cli_id':cid,
      'col_id':oid,'ent_id':did,'valor_negociado':500.0,'data_op':date(2026,11,24),
+     'execucao_coleta':'terceiros','janela_entrega_inicio':time(14),'janela_entrega_fim':time(16),
      'data_coleta':date(2026,11,24),'data_entrega':date(2026,11,25)}
 st.session_state['saidas_provisorias']=[{
     'id':'teste-primeira', 'id_veiculo':vid,'id_motorista':mid,'descricao':'Coletas preparatórias',
@@ -58,6 +66,7 @@ with SessionLocal() as db:
                         despesas=st.session_state['despesas_temp'])
     db.commit()
 st.session_state['rascunho_ativo_id']=rid
+confirmar_rota(st.session_state['form_data'])
 salvar_viagem_completa(0,[])
 assert not st.errors,st.errors
 with SessionLocal() as db:
@@ -70,6 +79,9 @@ with SessionLocal() as db:
     assert db.query(CicloDespesa).first().valor_total==130
     primeiro=db.query(Viagem).first()
     assert primeiro.codigo_viagem=='V1'
+    assert primeiro.execucao_coleta=='terceiros'
+    assert (primeiro.janela_entrega_inicio,primeiro.janela_entrega_fim)==(time(14),time(16))
+    assert (primeiro.rota_origem, primeiro.rota_destino) == ('Alfa/SP', 'Zeta/MG')
     assert primeiro.id_frete_externo=='FV000000001'
     assert primeiro.id_saida_coleta==db.query(SaidaOperacional).first().id_saida
     id_saida=primeiro.id_saida_coleta
@@ -83,6 +95,7 @@ st.session_state['form_data']={'id_viagem_label':'V1','id_frete':'FV000000001',
      'data_coleta':date(2026,11,24),'data_entrega':date(2026,11,25)}
 st.session_state['despesas_temp']=[]
 st.session_state['saidas_provisorias']=[]
+confirmar_rota(st.session_state['form_data'])
 salvar_viagem_completa(0,[])
 assert not st.errors,st.errors
 with SessionLocal() as db:
@@ -92,6 +105,7 @@ with SessionLocal() as db:
         ('V1','FV000000001'),('V2','FV000000002')]
     assert all(v.id_saida_coleta==id_saida and v.id_ciclo==id_ciclo for v in fretes)
     assert fretes[1].tipo_material=='Carga complementar'
+    assert fretes[1].execucao_coleta is None and fretes[1].janela_entrega_inicio is None
     assert db.query(SaidaOperacional).count()==1
     assert db.query(CicloDespesa).count()==1
     assert db.query(Abastecimento).count()==1

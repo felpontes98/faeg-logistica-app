@@ -9,6 +9,8 @@ from faeg_app.core import (
     situacao_financeira_por_recebimentos, _iniciar_nova_viagem,
 )
 from faeg_app.reporting import carregar_logo_base64
+from faeg_app import peso, rotas
+from faeg_app.agenda_ui import resumo_lateral
 
 
 def render_sidebar(ctx):
@@ -49,7 +51,7 @@ def render_sidebar(ctx):
             st.button(
                 "➕ Iniciar Nova Viagem",
                 type="secondary",
-                use_container_width=True,
+                width="stretch",
                 on_click=_iniciar_nova_viagem,
             )
 
@@ -86,8 +88,22 @@ def render_sidebar(ctx):
         from faeg_app.rascunhos_ui import controles_rascunho
         controles_rascunho(viagem_sel_id)
 
-        if st.button("Salvar Viagem", type="primary", use_container_width=True):
+        form = st.session_state["form_data"]
+        if form.get("_rota_legada") or any(
+            form.get(chave) and rotas.estado(form, campo).get("pendencia")
+            for campo, chave in rotas.VINCULO.items()
+        ):
+            st.warning("Rota pendente. Confira a etapa 2 antes de concluir.")
+
+        resumo_lateral(ctx, aba_ativa, MENU_ITENS)
+        if aba_ativa != MENU_ITENS[1] and peso.conferir(form).pendente:
+            from faeg_app.core import _mudar_aba_callback
+            st.warning("Peso pendente de confirmação na etapa 2.")
+            st.button("Revisar peso", key="revisar_peso", on_click=_mudar_aba_callback, args=(MENU_ITENS[1],))
+        if st.button("Salvar Viagem", type="primary", width="stretch"):
             salvar_viagem_completa(viagem_sel_id, viagens_db)
+        from faeg_app.versao import identificacao
+        st.caption(identificacao())
 
     return aba_ativa, prox_cod_sidebar, MENU_ITENS
 

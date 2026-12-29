@@ -1,9 +1,6 @@
-
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
     html, body, [class*="css"], .stApp, button, input, select, textarea {
-        font-family: 'Montserrat', sans-serif !important;
+        font-family: 'Segoe UI', system-ui, sans-serif !important;
     }
 
     header[data-testid="stHeader"] {
@@ -21,7 +18,7 @@
     }
 
     .stApp, [data-testid="stAppViewContainer"] {
-        background-color: #E9E9E9 !important;
+        background-color: #F3F6F9 !important;
         color: #0D263C !important;
     }
     .block-container {
@@ -48,14 +45,14 @@
         transition: background-color 0.15s ease;
     }
     div[data-testid="stSidebarResizeHandle"]:hover {
-        background-color: #F34D25 !important;
+        background-color: #B43512 !important;
     }
 
     .sidebar-brand {
         /* Compensa o espaço superior reservado pelo Streamlit sem mover o menu. */
         width: 100%;
         box-sizing: border-box;
-        padding: 0.35rem 1.1rem 2.15rem 1.1rem;
+        padding: 0 1rem 0.7rem;
         border-bottom: 1px solid rgba(171, 206, 225, 0.22);
         margin-bottom: 0.9rem;
         display: flex;
@@ -65,7 +62,7 @@
     .sidebar-logo-img {
         width: 100%;
         max-width: 215px;
-        max-height: 86px;
+        max-height: 64px;
         height: auto;
         object-fit: contain;
         object-position: center;
@@ -97,7 +94,7 @@
         margin: 0 0.95rem 0.55rem 0.95rem;
     }
     .sidebar-active-trip-tag {
-        font-size: 0.62rem;
+        font-size: 0.76rem;
         font-weight: 800;
         text-transform: uppercase;
         color: #ABCEE1;
@@ -117,7 +114,7 @@
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         width: 100%;
-        padding: 0.56rem 1.25rem;
+        padding: 0.43rem 0.72rem;
         margin: 0;
         border-radius: 0;
         cursor: pointer;
@@ -137,17 +134,14 @@
         font-weight: 700 !important;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] label p {
-        font-size: 0.81rem !important;
+        font-size: 0.9rem !important;
         color: #E9E9E9 !important;
         font-weight: 500;
         margin: 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child {
-        display: none !important;
-    }
+
 
     /* Botão Secundário na Sidebar (+ Iniciar Nova Viagem) */
     section[data-testid="stSidebar"] .stButton > button[kind="secondary"] {
@@ -176,7 +170,7 @@
         box-shadow: 0 4px 12px rgba(243, 77, 37, 0.35);
     }
     section[data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {
-        background-color: #D93E18 !important;
+        background-color: #952D10 !important;
     }
 
     /* =====================================================================
@@ -219,7 +213,7 @@
     [data-testid="stAppViewContainer"] div[data-baseweb="select"] div {
         color: #0D263C !important;
         -webkit-text-fill-color: #0D263C !important;
-        font-size: 0.86rem !important;
+        font-size: 0.94rem !important;
         font-weight: 500 !important;
     }
 
@@ -304,11 +298,11 @@
     .stDateInput label p,
     .stTimeInput label p,
     .stTextArea label p {
-        font-size: 0.71rem !important;
+        font-size: 0.875rem !important;
         font-weight: 700 !important;
         color: #0D263C !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.03em !important;
+        text-transform: none !important;
+        letter-spacing: normal !important;
         white-space: normal !important;
         word-break: break-word !important;
         overflow: visible !important;
@@ -329,7 +323,7 @@
         background-color: rgba(171, 206, 225, 0.16) !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
-        color: #F34D25 !important;
+        color: #A62E0C !important;
         font-weight: 800 !important;
     }
     div[data-baseweb="tab-highlight"] {
@@ -353,8 +347,8 @@
     [data-testid="stAppViewContainer"] .stButton > button:hover,
     [data-testid="stAppViewContainer"] .stFormSubmitButton > button:hover,
     [data-testid="stAppViewContainer"] .stDownloadButton > button:hover {
-        background-color: #F34D25 !important;
-        border-color: #F34D25 !important;
+        background-color: #B43512 !important;
+        border-color: #B43512 !important;
         color: #FFFFFF !important;
     }
 
@@ -380,7 +374,7 @@
         flex-direction: column;
     }
     .ctx-label {
-        font-size: 0.64rem;
+        font-size: 0.76rem;
         font-weight: 700;
         text-transform: uppercase;
         color: #64748B;
@@ -416,7 +410,7 @@
     }
     .ctx-operation-note {
         color: #64748B;
-        font-size: 0.65rem;
+        font-size: 0.8rem;
         font-weight: 600;
         line-height: 1.25;
     }
@@ -435,7 +429,7 @@
         align-items: center;
         border-bottom: 2px solid #E9E9E9;
         padding-bottom: 0.75rem;
-        margin-bottom: 1.35rem;
+        margin-bottom: 0.35rem;
     }
     .tab-title {
         font-size: 1.32rem;
@@ -462,15 +456,15 @@
     }
 
     .sec-subtitle {
-        font-size: 0.75rem;
-        font-weight: 800;
+        font-size: 0.88rem;
+        font-weight: 700;
         color: #0D263C;
         text-transform: uppercase;
         letter-spacing: 0.06em;
         border-top: 1px solid #E9E9E9;
-        padding-top: 1rem;
-        margin-top: 1rem;
-        margin-bottom: 0.65rem;
+        padding-top: 0.85rem;
+        margin-top: 0.35rem;
+        margin-bottom: 0.2rem;
         display: flex;
         align-items: center;
         gap: 0.45rem;
@@ -577,11 +571,10 @@
         border-top-color: #F34D25;
     }
     .faeg-indicator-label {
-        color: #556B7C;
-        font-size: 0.67rem;
-        font-weight: 800;
-        letter-spacing: 0.045em;
-        text-transform: uppercase;
+        color: #40586C;
+        font-size: 0.875rem;
+        font-weight: 650;
+        overflow-wrap: anywhere;
         line-height: 1.4;
         margin-bottom: 0.38rem;
     }
@@ -627,11 +620,11 @@
         margin-bottom: 1.05rem;
     }
     .faeg-km-eyebrow {
-        font-size: 0.68rem;
+        font-size: 0.8rem;
         font-weight: 800;
         letter-spacing: 0.1em;
         text-transform: uppercase;
-        color: #D94B2A;
+        color: #A62E0C;
         margin-bottom: 0.2rem;
     }
     .faeg-km-title {
@@ -647,7 +640,7 @@
         border: 1px solid #C4DFEE;
         border-radius: 999px;
         font-weight: 750;
-        font-size: 0.69rem;
+        font-size: 0.8rem;
         padding: 0.32rem 0.72rem;
     }
     .faeg-km-group-label {
@@ -655,7 +648,7 @@
         align-items: center;
         gap: 0.6rem;
         color: #526579;
-        font-size: 0.69rem;
+        font-size: 0.825rem;
         font-weight: 850;
         letter-spacing: 0.07em;
         text-transform: uppercase;
@@ -712,8 +705,8 @@
         color: #B84424;
     }
     .faeg-km-card-note {
-        color: #61758A;
-        font-size: 0.72rem;
+        color: #475569;
+        font-size: 0.825rem;
         line-height: 1.45;
         margin-top: 0.5rem;
     }
@@ -798,5 +791,107 @@
         border-radius: 0.55rem;
         padding: 1.3rem;
         box-shadow: 0 2px 8px rgba(13, 38, 60, 0.04);
+    }
+    /* Pictogramas locais. O rótulo adjacente comunica a ação sem depender do ícone. */
+    i.fa-solid {
+        display: inline-block;
+        flex: none;
+        width: 1.15em;
+        height: 1.15em;
+        vertical-align: -0.18em;
+        background: currentColor;
+        mask: var(--simbolo) center / contain no-repeat;
+    }
+    .fa-truck { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M2 6h12v11H8m-4 0H2V6m12 4h4l4 5v2h-2m-4 0h-2M4 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0m12 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'/%3E%3C/svg%3E"); }
+    .fa-file-invoice { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h5'/%3E%3C/svg%3E"); }
+    .fa-building { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M3 21h18M5 21V3h10v18m0-12h4v12M9 7h2m-2 4h2m-2 4h2m-1 6v-2'/%3E%3C/svg%3E"); }
+    .fa-hand-holding-dollar { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M2 5h20v14H2zM6 12h.2m11.6 0h.2M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6'/%3E%3C/svg%3E"); }
+    .fa-location-arrow { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M3 20h18v-5M12 16V3M6 9l6-6 6 6'/%3E%3C/svg%3E"); }
+    .fa-flag-checkered { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M3 20h18v-5M12 3v13M6 10l6 6 6-6'/%3E%3C/svg%3E"); }
+    .fa-receipt { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 3h14v18l-4-2-3 2-3-2-4 2zM9 7h6m-6 4h6m-6 4h3'/%3E%3C/svg%3E"); }
+    .fa-calculator { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 2h14v20H5zM8 6h8v3H8zM9 13h.1m3 0h.1m3 0h.1M9 17h.1m3 0h.1m3 0h.1'/%3E%3C/svg%3E"); }
+    .fa-chart-pie { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M3 3v17h18M8 16v-5m5 5V5m5 11V8'/%3E%3C/svg%3E"); }
+    .fa-magnifying-glass-chart { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M18 10a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5 5M7 12l3-4 2 3 2-2'/%3E%3C/svg%3E"); }
+    .fa-address-book { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4M13 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4M9.5 17q3.5-7 7 0'/%3E%3C/svg%3E"); }
+    .fa-id-card { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M2 4h20v16H2zM8 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 16q3-5 6 0M14 9h4m-4 4h4'/%3E%3C/svg%3E"); }
+    .fa-truck-front { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 18V5q0-2 2-2h10q2 0 2 2v13H5zM5 11h14M8 15h1m6 0h1M7 18v3m10-3v3'/%3E%3C/svg%3E"); }
+    .fa-map-location-dot { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M12 6a3 3 0 1 0 0 6a3 3 0 1 0 0-6'/%3E%3C/svg%3E"); }
+    .fa-gas-pump { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M3 21h12M5 21V3h9v18M5 10h9m0 3h2q1 0 1 2v2a2 2 0 0 0 4 0V8l-3-4'/%3E%3C/svg%3E"); }
+
+    [data-testid="stMain"] { color: #0D263C; }
+    [data-testid="stMain"] :is(.stCaption, [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p, .stCaption p) {
+        color: #475569 !important;
+        opacity: 1;
+    }
+    [data-testid="stMain"] [class*="st-key-etapa_frete_"] {
+        background: #fff;
+        border: 1px solid #D6E0EA;
+        border-radius: 0.75rem;
+    }
+    [data-testid="stSidebar"] :is(.stCaption, [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p, .stCaption p) {
+        color: #C0DAEC !important;
+        opacity: 1;
+    }
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+        background-color: #B43512 !important;
+        box-shadow: none !important;
+        border-color: #CF4927 !important;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        align-self: stretch;
+        min-width: 100%;
+        border-radius: 0.35rem;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] { align-items: stretch; }
+    [data-testid="stSidebar"] [role="radiogroup"] label:focus-within {
+        outline: 2px solid #FFB894;
+        outline-offset: -2px;
+    }
+    [data-testid="stMain"] :is(button, a):focus-visible {
+        outline: 3px solid #176993 !important;
+        outline-offset: 2px;
+    }
+    [data-testid="stMain"] :is(input,textarea,button,[role="combobox"]) { scroll-margin-block: 4rem; }
+    [data-testid="stMain"] :is([data-baseweb="select"], [data-baseweb="input"], [data-baseweb="textarea"]) > div,
+    [data-testid="stMain"] [data-baseweb="base-input"], [data-testid="stMain"] textarea {
+        background-color: #fff !important;
+        color: #0D263C !important;
+    }
+    [data-testid="stMain"] :is([data-baseweb="select"], [data-baseweb="input"], [data-baseweb="textarea"]):focus-within {
+        outline: 2px solid #176993;
+        outline-offset: 1px;
+    }
+    [data-testid="stMain"] :is([data-baseweb="input"],[data-baseweb="select"]) input:disabled {
+        color: #334155 !important;
+        -webkit-text-fill-color: #334155 !important;
+    }
+    .ctx-item, .ctx-status-group, .tab-title, .ctx-badge { min-width: 0; overflow-wrap: anywhere; }
+    .tab-header-wrap, .dre-row, .dre-total-row { flex-wrap: wrap; gap: 0.6rem; }
+    .tab-step-pill { white-space: nowrap; }
+    .dre-box, .faeg-km-card-value { overflow-wrap: anywhere; }
+    @media (max-width: 740px) {
+        [data-testid="stMainBlockContainer"] { padding: 3.2rem 0.8rem 2rem; }
+        .top-context-bar {
+            display: grid;
+            grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);
+            gap: 0.55rem;
+            padding: 0.8rem;
+        }
+        .ctx-status-group {
+            grid-column: 1 / -1;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            text-align: left;
+        }
+        .ctx-val { font-size: 0.91rem; }
+        .tab-title { font-size: 1.1rem; gap: 0.45rem; }
+        .tab-step-pill { border-radius: 0.35rem; }
+        .dre-box { padding: 1rem; }
+        .dre-row, .dre-total-row { gap: 0.25rem; }
+    }
+    @media (max-width: 340px) {
+        .top-context-bar { grid-template-columns: minmax(0,1fr); }
     }
 </style>

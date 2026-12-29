@@ -40,7 +40,9 @@ class FakeSt(types.ModuleType):
     if key=='multiselect':return kw.get('default',[])
     if options is None:return None
     opts=list(options)
-    return opts[kw.get('index',0)] if opts else None
+    if kw.get('key') in self.session_state:return self.session_state[kw['key']]
+    index=kw.get('index',0)
+    return opts[index] if opts and index is not None else None
    return selector
   if key in {'number_input','slider'}:return lambda *a,**kw:kw.get('value',kw.get('min_value',0))
   if key=='date_input':return lambda *a,**kw:kw.get('value',__import__('datetime').date.today())

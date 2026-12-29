@@ -2,6 +2,13 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## 2026-12-29 — Preenchimento e conferência de fretes
+
+- Contratante, coleta confirmada e filial de entrega independentes. Sugestões de rota e CEP respeitam a edição manual.
+- Peso total e unitário, horários, execução da coleta por frete e conferência de recebimentos e cadastros.
+- Melhorias de foco, contraste, indicadores, filtros, margem por cliente e paginação do PDF.
+- A abertura confere o esquema. Aplicar [V018 e V019](docs/V018_plano.md) antes da atualização.
+
 ## 2026-11-26 — Edição de despesas
 
 - Incluímos a edição de despesas no rascunho, no frete, no ciclo e no veículo. Cada correção de uma despesa salva fica disponível na Etapa 7 e na exportação Excel.

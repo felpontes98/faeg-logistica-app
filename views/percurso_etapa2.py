@@ -15,7 +15,13 @@ from database.connection import SessionLocal
 from database.models import Viagem
 from database.identificacao_fretes import ciclo_existente_unico
 from database.saidas_operacionais import consultar_saidas, resumo_saidas, salvar_saida, validar_saida
-from faeg_app.core import get_campo, sync_campo
+from faeg_app import saida_coleta
+from faeg_app.core import get_campo
+
+
+def _escolher_saida():
+    estado = st.session_state
+    saida_coleta.escolher(estado["form_data"], estado["w_saida_coleta_ref"])
 
 
 def _as_float(value):
@@ -100,7 +106,7 @@ def _exibir_resumo(saidas, *, rascunho=False):
             "Odômetro final": fim or "—",
             "KM real": (fim - inicio) if inicio and fim else "Em andamento",
         })
-    st.dataframe(pd.DataFrame(linhas), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
     st.caption("Todas as saídas pertencem à mesma operação; não é necessário cadastrá-las novamente nos outros fretes do ciclo.")
 
 
@@ -167,16 +173,20 @@ def render_percurso(ctx):
             return
         veic_default = entry.get("id_veiculo") if entry else get_campo("vei_id", 0)
         mot_default = entry.get("id_motorista") if entry else get_campo("mot_id", 0)
-        if veic_default not in veic_ids:
-            veic_default = veic_ids[0]
+        if veic_default and veic_default not in veic_ids:
+            st.warning(f"Veículo anterior #{veic_default} indisponível. Escolha a placa da saída.")
         mot_ids = [None] + [m["id_motorista"] for m in ctx.motoristas_db]
         if mot_default not in mot_ids:
+            if mot_default:
+                st.warning(f"Motorista anterior #{mot_default} indisponível. Confira a saída.")
             mot_default = None
-        with st.form(prefix):
+        with st.form(prefix, enter_to_submit=False):
             descricao = st.text_input("FINALIDADE DA SAÍDA *", value=entry["descricao"] if entry else "",
                                       placeholder="Ex.: Coletas preparatórias / Complementação / Entregas e retorno")
             a,b = st.columns(2)
-            vid = a.selectbox("VEÍCULO *", veic_ids, index=veic_ids.index(veic_default),
+            vid = a.selectbox("VEÍCULO *", veic_ids,
+                index=veic_ids.index(veic_default) if veic_default in veic_ids else None,
+                placeholder="Selecione a placa da saída",
                 format_func=lambda v: next((f'{x["placa"]} — {x["descricao_marca"]}' for x in ctx.veiculos_db if x["id_veiculo"] == v), str(v)))
             mid = b.selectbox("MOTORISTA", mot_ids, index=mot_ids.index(mot_default),
                 format_func=lambda m: next((x["nome_completo"] for x in ctx.motoristas_db if x["id_motorista"] == m), "Não informado") if m else "Não informado")
@@ -239,25 +249,24 @@ def render_percurso(ctx):
     st.markdown("**Saída de coleta deste frete**")
     st.caption("Vincule este frete a uma saída já cadastrada. A mesma saída pode receber vários fretes; seu KM não é repetido.")
     vinculos = {"": "Selecionar depois (sem vínculo de coleta)"}
+    veiculos_por_saida = {}
+    form = st.session_state["form_data"]
     for n, saida in enumerate(saidas, 1):
         chave = f"s:{saida['id']}" if saida["id"] in ids_salvos else f"p:{saida['id']}"
-        vinculos[chave] = f"Saída {n:02d} — {saida.get('descricao') or 'Sem descrição'}"
-    referencia_atual = str(get_campo("saida_coleta_ref", "") or "")
-    if referencia_atual not in vinculos:
-        referencia_atual = ""
-        st.session_state.setdefault("form_data", {})["saida_coleta_ref"] = ""
-    if st.session_state.get("w_saida_coleta_ref") not in vinculos:
-        st.session_state.pop("w_saida_coleta_ref", None)
-    # Uma única saída disponível simplifica o primeiro cadastro de frete.
-    if not referencia_atual and len(vinculos) == 2 and not ctx.viagem_sel_id:
-        referencia_atual = next(ch for ch in vinculos if ch)
-    indice = list(vinculos).index(referencia_atual)
-    selecionada = st.selectbox("SAÍDA VINCULADA À COLETA", list(vinculos), index=indice,
-                              format_func=lambda chave: vinculos[chave], key="w_saida_coleta_ref",
-                              on_change=sync_campo, args=("w_saida_coleta_ref", "saida_coleta_ref"))
-    # Aplica o valor inicial também quando o operador não altera o seletor.
-    if referencia_atual and not get_campo("saida_coleta_ref", ""):
-        st.session_state.setdefault("form_data", {})["saida_coleta_ref"] = selecionada
+        veiculos_por_saida[chave] = saida["id_veiculo"]
+        if saida["id_veiculo"] == form.get("vei_id"):
+            vinculos[chave] = f"Saída {n:02d} — {saida.get('descricao') or 'Sem descrição'}"
+    selecionada = saida_coleta.reconciliar(form, veiculos_por_saida, novo=not ctx.viagem_sel_id)
+    if st.session_state.get("w_saida_coleta_ref") != selecionada:
+        st.session_state["w_saida_coleta_ref"] = selecionada
+    st.selectbox("SAÍDA VINCULADA À COLETA", list(vinculos), index=None,
+                 format_func=vinculos.get, key="w_saida_coleta_ref", on_change=_escolher_saida)
+    if form.get("_escolha_saida") == "revisar":
+        st.warning("A saída anterior não está disponível para este frete. Confira o veículo e a saída.")
+    if len(vinculos) - 1 < len(saidas):
+        st.caption("O seletor mostra apenas saídas do veículo escolhido na etapa 1.")
+    if form.get("_escolha_saida") == "automatica" and selecionada:
+        st.caption("Saída vinculada automaticamente. Para adiar, escolha Selecionar depois.")
     if ctx.viagem_sel_id and not selecionada:
         st.caption("Este frete não possui saída de coleta vinculada. O vínculo pode ser registrado na edição.")
     if provisoria:

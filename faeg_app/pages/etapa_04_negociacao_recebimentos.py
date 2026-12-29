@@ -4,6 +4,9 @@ import streamlit as st
 
 from database.connection import SessionLocal
 from database.models import RecebimentoFrete
+from faeg_app.recebimentos import (
+    centavos, chave_aceite, conflito_pagamento, excede, preparar_formulario,
+)
 from datetime import date
 from faeg_app.core import (
     OPCOES_ORIGEM_FRETE,
@@ -28,6 +31,7 @@ from faeg_app.core import (
 def render(ctx):
     MENU_ITENS = ctx.menu_itens
     viagem_sel_id = ctx.viagem_sel_id
+    prefixo = preparar_formulario(st.session_state, viagem_sel_id)
 
     if get_campo("legado_pendente", False):
         st.warning("O ciclo tem valores históricos compartilhados. Informe a negociação própria deste frete e confirme a individualização para gravá-la.")
@@ -164,7 +168,7 @@ def render(ctx):
     else:
         recebimentos_frete = carregar_recebimentos_viagem(viagem_sel_id)
         recebimentos_ativos = [r for r in recebimentos_frete if not r["cancelado"]]
-        total_recebido_agora = round(sum(r["valor_recebido"] for r in recebimentos_ativos), 2)
+        total_recebido_agora = sum(centavos(r["valor_recebido"]) for r in recebimentos_ativos) / 100
         valor_contratado_agora = to_float(get_campo("valor_negociado", 0.0))
         saldo_em_aberto_agora = round(max(0.0, valor_contratado_agora - total_recebido_agora), 2)
         excedente_agora = round(max(0.0, total_recebido_agora - valor_contratado_agora), 2)
@@ -177,60 +181,62 @@ def render(ctx):
             ],
             colunas=3,
         )
-        if excedente_agora > 0:
+        if excede(valor_contratado_agora, total_recebido_agora):
             st.warning(f"Recebimentos excedem o valor negociado em {fmt_brl(excedente_agora)}. Confira os lançamentos ou a negociação.")
         st.caption("O valor negociado nesta tela pode ter alterações ainda não salvas; os recebimentos exibidos já estão registrados no banco.")
 
-        with st.form("form_recebimento_frete", clear_on_submit=False):
+        st.caption(f"Frete em conferência · {get_campo('id_frete', '')} · ID {viagem_sel_id}. "
+                   "Ao trocar de frete, o lançamento ainda não enviado será descartado.")
+        with st.form(prefixo + "formulario", clear_on_submit=False, enter_to_submit=False):
             r1, r2, r3, r4 = st.columns([1.2, 1.2, 1.2, 1.4])
             with r1:
-                data_receb = st.date_input("DATA DO RECEBIMENTO *", value=date.today(), format="DD/MM/YYYY", key="rec_data")
+                data_receb = st.date_input("DATA DO RECEBIMENTO *", value=date.today(), format="DD/MM/YYYY", key=prefixo + "data")
             with r2:
-                tipo_receb = st.selectbox("PARCELA / ORIGEM *", ["Adiantamento", "Saldo", "Pagamento Parcial", "Outros"], key="rec_tipo")
+                tipo_receb = st.selectbox("PARCELA / ORIGEM *", ["Adiantamento", "Saldo", "Pagamento Parcial", "Outros"], key=prefixo + "tipo")
             with r3:
-                valor_receb = st.number_input("RECEBIDO (R$) *", min_value=0.01, value=0.01, step=50.0, format="%.2f", key="rec_valor")
+                valor_receb = st.number_input("RECEBIDO (R$) *", min_value=0.01, value=None, step=50.0,
+                                              placeholder="Informe o valor", format="%.2f", key=prefixo + "valor")
             with r4:
-                forma_receb = st.selectbox("FORMA DE PAGAMENTO", ["Pix", "Transferência", "TED", "Depósito", "Boleto", "Dinheiro", "Outros"], key="rec_forma")
+                forma_receb = st.selectbox("FORMA DE PAGAMENTO", ["Pix", "Transferência", "TED", "Depósito", "Boleto", "Dinheiro", "Outros"], key=prefixo + "forma")
             ref_col, obs_col = st.columns(2)
             with ref_col:
-                ref_receb = st.text_input("REFERÊNCIA / COMPROVANTE", placeholder="Ex: ID da transação Pix", max_chars=120, key="rec_ref")
+                ref_receb = st.text_input("REFERÊNCIA / COMPROVANTE", placeholder="ID da transação Pix", max_chars=120, key=prefixo + "ref")
             with obs_col:
-                obs_receb = st.text_input("OBSERVAÇÃO", placeholder="Ex: parcela recebida do cliente", max_chars=200, key="rec_obs")
+                obs_receb = st.text_input("OBSERVAÇÃO", placeholder="Parcela recebida do cliente", max_chars=200, key=prefixo + "obs")
 
-            acima_negociado = (
-                valor_contratado_agora > 0
-                and total_recebido_agora + valor_receb > valor_contratado_agora + 0.01
-            )
+            chave = chave_aceite(st.session_state, prefixo, valor_contratado_agora,
+                                 total_recebido_agora, valor_receb)
+            acima_negociado = valor_receb is not None and excede(
+                valor_contratado_agora, total_recebido_agora, valor_receb)
             confirmar_excedente = st.checkbox(
-                "Confirmo que o recebimento ultrapassa o valor negociado",
+                f"Confirmo o recebimento de {fmt_brl(valor_receb)} acima do valor negociado "
+                f"no frete {get_campo('id_frete', '')}",
                 value=False,
-                key="rec_confirmar_excedente",
+                key=chave,
             ) if acima_negociado else False
-            registrar_receb = st.form_submit_button("Registrar Recebimento Confirmado", use_container_width=True)
+            registrar_receb = st.form_submit_button("Registrar Recebimento Confirmado", key=prefixo + "registrar",
+                                                    width="stretch")
 
         if registrar_receb:
-            if acima_negociado and not confirmar_excedente:
+            if not data_receb or centavos(valor_receb) <= 0:
+                st.warning("Informe a data e o valor recebido antes de registrar.")
+            elif acima_negociado and not confirmar_excedente:
                 st.warning("Confirme expressamente o valor acima do negociado antes de registrar.")
             else:
-                valor_novo = round(float(valor_receb), 2)
+                valor_novo = centavos(valor_receb) / 100
                 ref_normalizada = ref_receb.strip()
                 with SessionLocal() as session:
                     lancamentos_anteriores = session.query(RecebimentoFrete).filter_by(
                         id_viagem=viagem_sel_id, cancelado=False
                     ).all()
-                    duplicado = any(
-                        (
-                            (ref_normalizada and (p.referencia or "").strip().casefold() == ref_normalizada.casefold())
-                            or (
-                                not ref_normalizada and not (p.referencia or "").strip()
-                                and p.data_recebimento == data_receb
-                                and p.tipo_parcela == tipo_receb
-                                and round(float(p.valor_recebido), 2) == valor_novo
-                            )
-                        )
-                        for p in lancamentos_anteriores
-                    )
-                    if duplicado:
+                    total_atual = sum(centavos(p.valor_recebido) for p in lancamentos_anteriores)
+                    if total_atual != centavos(total_recebido_agora):
+                        st.session_state.pop("_rec_proposta", None)
+                        carregar_todos_recebimentos.clear()
+                        carregar_recebimentos_viagem.clear()
+                        st.warning("Os recebimentos mudaram. Confira o novo saldo antes de enviar novamente.")
+                    elif conflito_pagamento(lancamentos_anteriores, ref_normalizada, data_receb,
+                                           tipo_receb, valor_novo):
                         st.warning("Possível pagamento já registrado. Confira o histórico; se forem dois pagamentos iguais, informe uma referência distinta.")
                     else:
                         session.add(RecebimentoFrete(
@@ -243,6 +249,7 @@ def render(ctx):
                             valor_recebido=valor_novo,
                         ))
                         session.commit()
+                        st.session_state.pop("_rec_ativo", None)
                         carregar_todos_recebimentos.clear()
                         carregar_recebimentos_viagem.clear()
                         carregar_todas_viagens_consulta.clear()
@@ -265,7 +272,7 @@ def render(ctx):
                     for r in reversed(recebimentos_frete)
                 ]),
                 hide_index=True,
-                use_container_width=True,
+                width="stretch",
             )
             if recebimentos_ativos:
                 with st.expander("Corrigir lançamento: cancelar recebimento sem apagar histórico"):
@@ -277,15 +284,15 @@ def render(ctx):
                             f"#{i} — {opcoes_cancelamento[i]['data_recebimento'].strftime('%d/%m/%Y')} "
                             f"— {fmt_brl(opcoes_cancelamento[i]['valor_recebido'])}"
                         ),
-                        key="rec_cancelar_id",
+                        key=prefixo + "cancelar_id",
                     )
                     motivo_cancelamento = st.text_input(
                         "MOTIVO DO CANCELAMENTO *",
                         max_chars=200,
                         placeholder="Ex: lançamento repetido / valor informado incorretamente",
-                        key="rec_motivo_cancelamento",
+                        key=prefixo + f"motivo_cancelamento_{cancelar_id}",
                     )
-                    if st.button("Confirmar Cancelamento do Recebimento", key="rec_btn_cancelar"):
+                    if st.button("Confirmar Cancelamento do Recebimento", key=prefixo + f"btn_cancelar_{cancelar_id}"):
                         if len(motivo_cancelamento.strip()) < 6:
                             st.warning("Informe o motivo do cancelamento com pelo menos 6 caracteres.")
                         else:
@@ -298,6 +305,7 @@ def render(ctx):
                                     recebido_db.data_cancelamento = date.today()
                                     recebido_db.motivo_cancelamento = motivo_cancelamento.strip()
                                     session.commit()
+                                    st.session_state.pop("_rec_ativo", None)
                             carregar_todos_recebimentos.clear()
                             carregar_recebimentos_viagem.clear()
                             carregar_todas_viagens_consulta.clear()

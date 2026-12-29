@@ -53,7 +53,7 @@ A [documentação técnica](docs/README.md) inclui requisitos, regras de negóci
 
 ## Instalação local
 
-Pré-requisitos: Python 3.11 ou superior e PostgreSQL de desenvolvimento com conexão configurada em `DATABASE_URL`.
+São necessários Python 3.11 ou superior e PostgreSQL de desenvolvimento configurado em `DATABASE_URL`. Antes de abrir, confira as 20 tabelas, as [migrações V018 e V019](docs/V018_plano.md) e o acesso restrito aos operadores.
 
 ```powershell
 python -m venv .venv
@@ -66,7 +66,7 @@ python -m streamlit run app.py
 
 Linux/macOS: ativar o ambiente com `source .venv/bin/activate` e copiar as configurações com `cp .env.example .env`.
 
-A inicialização utiliza sincronização de esquema. Os procedimentos de preparação do banco, publicação e recuperação estão definidos no [guia de execução](docs/guia_execucao.md).
+A abertura confere a estrutura e interrompe o carregamento em caso de incompatibilidade. Consulte o [guia de execução](docs/guia_execucao.md) para preparação do banco, publicação e recuperação.
 
 ### Testes automatizados
 

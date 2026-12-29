@@ -6,6 +6,9 @@ import streamlit as st
 from database.connection import SessionLocal
 from database.models import Cliente, Fornecedor, Local, Motorista, Veiculo
 from sqlalchemy.exc import IntegrityError
+from faeg_app.cadastros import cadastro_conferido, RevisarCadastro
+from faeg_app.cep import INVALIDO, digitos
+from faeg_app.cep_ui import campos_endereco
 from faeg_app.core import (
     CATEGORIAS_DESPESA_FORNECEDOR,
     carregar_listas_base,
@@ -15,7 +18,18 @@ from faeg_app.core import (
 )
 
 
-def render(ctx):
+def _avisar_revisao(erro):
+    carregar_listas_base.clear()
+    st.warning(str(erro))
+    if erro.ficha:
+        codigo, nome = erro.ficha
+        with st.expander("Conferir cadastro existente"):
+            st.text(f"Cadastro nº {codigo} · {nome}")
+            st.caption("Para editar a ficha existente, use a lista de cadastros abaixo. "
+                       "Nenhum registro foi unido ou substituído.")
+
+
+def render(ctx, *, consultar_cep=None):
     MENU_ITENS = ctx.menu_itens
     clientes_db = ctx.clientes_db
     fornecedores_db = ctx.fornecedores_db
@@ -68,8 +82,9 @@ def render(ctx):
 
             # Chaves mudam apenas após sucesso ou troca de registro editado.
             # Em erro de validação/duplicidade, todos os campos permanecem preenchidos.
-            prefixo_mot = f"cad_mot_{edit_mot_id or 'novo'}_{st.session_state.get('versao_cad_mot', 0)}"
-            with st.form("form_cad_mot", clear_on_submit=False):
+            versao_mot = "versao_edicao_mot" if mot_edit_obj else "versao_cad_mot"
+            prefixo_mot = f"cad_mot_{edit_mot_id or 'novo'}_{st.session_state.get(versao_mot, 0)}"
+            with st.form("form_cad_mot", clear_on_submit=False, enter_to_submit=False):
                 mc1, mc2, mc3 = st.columns([2.6, 1.3, 1.3])
                 m_nome = mc1.text_input(
                     "Nome Completo *",
@@ -110,32 +125,35 @@ def render(ctx):
                     value=mot_edit_obj.get("cnh_validade") if mot_edit_obj else None,
                     format="DD/MM/YYYY",
                 )
-                vinculos_ops = ["Frota Própria (CLT)", "Agregado", "Terceiro (TAC)", "Outros"]
-                idx_vinc = (
-                    vinculos_ops.index(mot_edit_obj["vinculo"])
-                    if mot_edit_obj and mot_edit_obj.get("vinculo") in vinculos_ops
-                    else 0
-                )
-                m_vinc = mc7.selectbox("Vínculo", vinculos_ops, index=idx_vinc, key=f"{prefixo_mot}_vinculo")
+                # Uma ficha antiga sem vínculo não pode virar CLT por omissão.
+                vinculos_ops = ["", "Frota Própria (CLT)", "Agregado", "Terceiro (TAC)", "Outros"]
+                vinculo_atual = (mot_edit_obj or {}).get("vinculo") or ""
+                if vinculo_atual not in vinculos_ops:
+                    vinculos_ops.append(vinculo_atual)
+                m_vinc = mc7.selectbox(
+                    "Vínculo", vinculos_ops, index=vinculos_ops.index(vinculo_atual),
+                    format_func=lambda valor: valor or "Não informado", key=f"{prefixo_mot}_vinculo",
+                ) or None
 
                 btn_txt_mot = "Atualizar Motorista" if mot_edit_obj else "Cadastrar Motorista"
-                if st.form_submit_button(btn_txt_mot, use_container_width=True):
+                if st.form_submit_button(btn_txt_mot, width="stretch"):
                     if not m_nome.strip() or not m_cpf.strip() or not m_cnh.strip():
                         st.error("Preencha Nome Completo, CPF e Número da CNH.")
                     else:
                         try:
-                            with SessionLocal() as db:
+                            with cadastro_conferido(SessionLocal, Motorista, motoristas_db,
+                                                    edit_mot_id, cpf=m_cpf, cnh_numero=m_cnh) as db:
                                 if mot_edit_obj:
                                     obj_m = db.query(Motorista).filter_by(id_motorista=edit_mot_id).first()
-                                    if obj_m:
-                                        obj_m.nome_completo = m_nome.strip()
-                                        obj_m.cpf = m_cpf.strip()
-                                        obj_m.telefone_contato = m_tel.strip()
-                                        obj_m.cnh_numero = m_cnh.strip()
-                                        obj_m.cnh_categoria = m_cat
-                                        obj_m.cnh_validade = m_val_cnh
-                                        obj_m.vinculo = m_vinc
-                                    st.session_state["edit_mot_id"] = None
+                                    if obj_m is None:
+                                        raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_m.nome_completo = m_nome.strip()
+                                    obj_m.cpf = m_cpf.strip()
+                                    obj_m.telefone_contato = m_tel.strip()
+                                    obj_m.cnh_numero = m_cnh.strip()
+                                    obj_m.cnh_categoria = m_cat
+                                    obj_m.cnh_validade = m_val_cnh
+                                    obj_m.vinculo = m_vinc
                                 else:
                                     db.add(
                                         Motorista(
@@ -149,15 +167,18 @@ def render(ctx):
                                         )
                                     )
                                 db.commit()
+                            st.session_state["edit_mot_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_mot"] = st.session_state.get("versao_cad_mot", 0) + 1
                             st.toast("Motorista salvo com sucesso!", icon="✅")
                             st.rerun()
+                        except RevisarCadastro as erro:
+                            _avisar_revisao(erro)
                         except IntegrityError:
                             st.error("CPF ou CNH já cadastrado para outro motorista.")
 
             if mot_edit_obj:
-                if st.button("Cancelar Edição de Motorista", key="cancel_ed_mot", use_container_width=True):
+                if st.button("Cancelar Edição de Motorista", key="cancel_ed_mot", width="stretch"):
                     st.session_state["edit_mot_id"] = None
                     st.rerun()
 
@@ -185,11 +206,12 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_m_{mid}", use_container_width=True):
+                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_m_{mid}", width="stretch"):
+                                st.session_state["versao_edicao_mot"] = st.session_state.get("versao_edicao_mot", 0) + 1
                                 st.session_state["edit_mot_id"] = mid
                                 st.session_state["confirm_ed_mot"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_m_{mid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_ed_m_{mid}", width="stretch"):
                                 st.session_state["confirm_ed_mot"] = None
                                 st.rerun()
 
@@ -199,7 +221,7 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_m_{mid}", use_container_width=True):
+                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_m_{mid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Motorista).filter_by(id_motorista=mid).first()
@@ -212,7 +234,7 @@ def render(ctx):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: motorista já possui viagens vinculadas.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_m_{mid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_dl_m_{mid}", width="stretch"):
                                 st.session_state["confirm_dl_mot"] = None
                                 st.rerun()
 
@@ -238,7 +260,7 @@ def render(ctx):
                 )
 
             prefixo_vei = f"cad_vei_{edit_vei_id or 'novo'}_{st.session_state.get('versao_cad_vei', 0)}"
-            with st.form("form_cad_vei", clear_on_submit=False):
+            with st.form("form_cad_vei", clear_on_submit=False, enter_to_submit=False):
                 vc1, vc2, vc3 = st.columns([2.6, 1.2, 1.4])
                 v_desc = vc1.text_input(
                     "Descrição / Marca / Modelo *",
@@ -295,23 +317,24 @@ def render(ctx):
                 )
 
                 btn_txt_vei = "Atualizar Veículo" if vei_edit_obj else "Cadastrar Veículo"
-                if st.form_submit_button(btn_txt_vei, use_container_width=True):
+                if st.form_submit_button(btn_txt_vei, width="stretch"):
                     if not v_desc.strip() or not v_placa.strip():
                         st.error("Preencha Descrição/Modelo e Placa.")
                     else:
                         try:
-                            with SessionLocal() as db:
+                            with cadastro_conferido(SessionLocal, Veiculo, veiculos_db,
+                                                    edit_vei_id, placa=v_placa, renavam=v_renavam) as db:
                                 if vei_edit_obj:
                                     obj_v = db.query(Veiculo).filter_by(id_veiculo=edit_vei_id).first()
-                                    if obj_v:
-                                        obj_v.descricao_marca = v_desc.strip()
-                                        obj_v.placa = v_placa.strip().upper()
-                                        obj_v.tipo_veiculo = v_tipo
-                                        obj_v.renavam = v_renavam.strip() if v_renavam.strip() else None
-                                        obj_v.ano_fabricacao = to_int(v_ano, 2024)
-                                        obj_v.capacidade_carga_kg = to_float(v_cap_kg, 0.0)
-                                        obj_v.capacidade_volume_m3 = to_float(v_cap_m3, 0.0)
-                                    st.session_state["edit_vei_id"] = None
+                                    if obj_v is None:
+                                        raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_v.descricao_marca = v_desc.strip()
+                                    obj_v.placa = v_placa.strip().upper()
+                                    obj_v.tipo_veiculo = v_tipo
+                                    obj_v.renavam = v_renavam.strip() if v_renavam.strip() else None
+                                    obj_v.ano_fabricacao = to_int(v_ano, 2024)
+                                    obj_v.capacidade_carga_kg = to_float(v_cap_kg, 0.0)
+                                    obj_v.capacidade_volume_m3 = to_float(v_cap_m3, 0.0)
                                 else:
                                     db.add(
                                         Veiculo(
@@ -325,15 +348,18 @@ def render(ctx):
                                         )
                                     )
                                 db.commit()
+                            st.session_state["edit_vei_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_vei"] = st.session_state.get("versao_cad_vei", 0) + 1
                             st.toast("Veículo salvo com sucesso!", icon="✅")
                             st.rerun()
+                        except RevisarCadastro as erro:
+                            _avisar_revisao(erro)
                         except IntegrityError:
                             st.error("Placa ou RENAVAM já cadastrado para outro veículo.")
 
             if vei_edit_obj:
-                if st.button("Cancelar Edição de Veículo", key="cancel_ed_vei", use_container_width=True):
+                if st.button("Cancelar Edição de Veículo", key="cancel_ed_vei", width="stretch"):
                     st.session_state["edit_vei_id"] = None
                     st.rerun()
 
@@ -361,11 +387,11 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_v_{vid}", use_container_width=True):
+                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_v_{vid}", width="stretch"):
                                 st.session_state["edit_vei_id"] = vid
                                 st.session_state["confirm_ed_vei"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_v_{vid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_ed_v_{vid}", width="stretch"):
                                 st.session_state["confirm_ed_vei"] = None
                                 st.rerun()
 
@@ -375,7 +401,7 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_v_{vid}", use_container_width=True):
+                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_v_{vid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Veiculo).filter_by(id_veiculo=vid).first()
@@ -388,7 +414,7 @@ def render(ctx):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: veículo já possui viagens vinculadas.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_v_{vid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_dl_v_{vid}", width="stretch"):
                                 st.session_state["confirm_dl_vei"] = None
                                 st.rerun()
 
@@ -417,7 +443,8 @@ def render(ctx):
                 )
 
             prefixo_cli = f"cad_cli_{edit_cli_id or 'novo'}_{st.session_state.get('versao_cad_cli', 0)}"
-            with st.form("form_cad_cli", clear_on_submit=False):
+            # Campos reativos para consultar o CEP sem submeter o cadastro.
+            with st.container():
                 cc1, cc2 = st.columns(2)
                 c_razao = cc1.text_input(
                     "Razão Social *",
@@ -473,56 +500,35 @@ def render(ctx):
                     value=(cli_edit_obj.get("email_financeiro") or "") if cli_edit_obj else "",
                 )
 
-                ce1, ce2, ce3, ce4 = st.columns([1.1, 2.7, 1.5, 0.7])
-                c_cep = ce1.text_input(
-                    "CEP",
-                    key=f"{prefixo_cli}_cep",
-                    placeholder="00000-000",
-                    value=(cli_edit_obj.get("cep") or "") if cli_edit_obj else "",
-                )
-                c_end = ce2.text_input(
-                    "Endereço Completo",
-                    key=f"{prefixo_cli}_endereco",
-                    placeholder="Av. Principal, 1000 - Centro",
-                    value=(cli_edit_obj.get("endereco_completo") or "") if cli_edit_obj else "",
-                )
-                c_cid = ce3.text_input(
-                    "Cidade",
-                    key=f"{prefixo_cli}_cidade",
-                    placeholder="Ex: Suzano",
-                    value=(cli_edit_obj.get("cidade") or "") if cli_edit_obj else "",
-                )
-                c_uf = ce4.text_input(
-                    "UF",
-                    key=f"{prefixo_cli}_uf",
-                    max_chars=2,
-                    placeholder="SP",
-                    value=(cli_edit_obj.get("uf") or "") if cli_edit_obj else "",
-                )
+                c_cep, c_end, c_cid, c_uf = campos_endereco(
+                    "cliente", prefixo_cli, cli_edit_obj, consultar_cep)
 
                 btn_txt_cli = "Atualizar Cliente" if cli_edit_obj else "Cadastrar Cliente"
-                if st.form_submit_button(btn_txt_cli, use_container_width=True):
+                if st.button(btn_txt_cli, key=f"{prefixo_cli}_salvar", width="stretch"):
                     if not c_razao.strip() or not c_doc.strip():
                         st.error("Preencha Razão Social e CNPJ / CPF.")
+                    elif c_cep and not digitos(c_cep):
+                        st.error(INVALIDO)
                     else:
                         try:
-                            with SessionLocal() as db:
+                            with cadastro_conferido(SessionLocal, Cliente, clientes_db,
+                                                    edit_cli_id, cnpj_cpf=c_doc) as db:
                                 if cli_edit_obj:
                                     obj_c = db.query(Cliente).filter_by(id_cliente=edit_cli_id).first()
-                                    if obj_c:
-                                        obj_c.razao_social = c_razao.strip()
-                                        obj_c.nome_fantasia = c_fantasia.strip() if c_fantasia.strip() else None
-                                        obj_c.cnpj_cpf = c_doc.strip()
-                                        obj_c.inscricao_estadual = c_ie.strip()
-                                        obj_c.responsavel_comercial = c_resp.strip()
-                                        obj_c.telefone_comercial = c_tel.strip()
-                                        obj_c.email_financeiro = c_email.strip()
-                                        obj_c.prazo_pagamento_dias = to_int(c_prazo, 30)
-                                        obj_c.cep = c_cep.strip()
-                                        obj_c.endereco_completo = c_end.strip()
-                                        obj_c.cidade = c_cid.strip()
-                                        obj_c.uf = c_uf.strip().upper()
-                                    st.session_state["edit_cli_id"] = None
+                                    if obj_c is None:
+                                        raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_c.razao_social = c_razao.strip()
+                                    obj_c.nome_fantasia = c_fantasia.strip() if c_fantasia.strip() else None
+                                    obj_c.cnpj_cpf = c_doc.strip()
+                                    obj_c.inscricao_estadual = c_ie.strip()
+                                    obj_c.responsavel_comercial = c_resp.strip()
+                                    obj_c.telefone_comercial = c_tel.strip()
+                                    obj_c.email_financeiro = c_email.strip()
+                                    obj_c.prazo_pagamento_dias = to_int(c_prazo, 30)
+                                    obj_c.cep = c_cep.strip()
+                                    obj_c.endereco_completo = c_end.strip()
+                                    obj_c.cidade = c_cid.strip()
+                                    obj_c.uf = c_uf.strip().upper()
                                 else:
                                     db.add(
                                         Cliente(
@@ -541,15 +547,18 @@ def render(ctx):
                                         )
                                     )
                                 db.commit()
+                            st.session_state["edit_cli_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_cli"] = st.session_state.get("versao_cad_cli", 0) + 1
                             st.toast("Cliente salvo com sucesso!", icon="✅")
                             st.rerun()
+                        except RevisarCadastro as erro:
+                            _avisar_revisao(erro)
                         except IntegrityError:
                             st.error("CNPJ / CPF já cadastrado para outro cliente.")
 
             if cli_edit_obj:
-                if st.button("Cancelar Edição de Cliente", key="cancel_ed_cli", use_container_width=True):
+                if st.button("Cancelar Edição de Cliente", key="cancel_ed_cli", width="stretch"):
                     st.session_state["edit_cli_id"] = None
                     st.rerun()
 
@@ -579,11 +588,11 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_c_{cid}", use_container_width=True):
+                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_c_{cid}", width="stretch"):
                                 st.session_state["edit_cli_id"] = cid
                                 st.session_state["confirm_ed_cli"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_c_{cid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_ed_c_{cid}", width="stretch"):
                                 st.session_state["confirm_ed_cli"] = None
                                 st.rerun()
 
@@ -593,7 +602,7 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_c_{cid}", use_container_width=True):
+                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_c_{cid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Cliente).filter_by(id_cliente=cid).first()
@@ -606,7 +615,7 @@ def render(ctx):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: cliente já possui viagens ou locais vinculados.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_c_{cid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_dl_c_{cid}", width="stretch"):
                                 st.session_state["confirm_dl_cli"] = None
                                 st.rerun()
 
@@ -669,35 +678,9 @@ def render(ctx):
                 key=f"cad_loc_tipo_{edit_loc_id or 'new'}",
             )
 
-            le1, le2 = st.columns([1.8, 4.2])
-            l_cep = le1.text_input(
-                "CEP",
-                placeholder="00000-000",
-                value=(loc_edit_obj.get("cep") or "") if loc_edit_obj else "",
-                key=f"cad_loc_cep_{edit_loc_id or 'new'}",
-            )
-            l_end = le2.text_input(
-                "Endereço Completo",
-                placeholder="Rua, Número, Bairro",
-                value=(loc_edit_obj.get("endereco_completo") or "") if loc_edit_obj else "",
-                key=f"cad_loc_end_{edit_loc_id or 'new'}",
-            )
-
-            lc_c, lc_u, lc_ct = st.columns([2.6, 1.0, 2.4])
-            l_cid = lc_c.text_input(
-                "Cidade",
-                placeholder="Ex: Guarulhos",
-                value=(loc_edit_obj.get("cidade") or "") if loc_edit_obj else "",
-                key=f"cad_loc_cid_{edit_loc_id or 'new'}",
-            )
-            l_uf = lc_u.text_input(
-                "UF",
-                max_chars=2,
-                placeholder="SP",
-                value=(loc_edit_obj.get("uf") or "") if loc_edit_obj else "",
-                key=f"cad_loc_uf_{edit_loc_id or 'new'}",
-            )
-            l_contato = lc_ct.text_input(
+            l_cep, l_end, l_cid, l_uf = campos_endereco(
+                "local", edit_loc_id or "new", loc_edit_obj, consultar_cep)
+            l_contato = st.text_input(
                 "Contato / Portaria",
                 placeholder="Nome / Telefone",
                 value=(loc_edit_obj.get("contato_portaria") or "") if loc_edit_obj else "",
@@ -734,9 +717,11 @@ def render(ctx):
             )
 
             btn_txt_loc = "Atualizar Local" if loc_edit_obj else "Cadastrar Local"
-            if st.button(btn_txt_loc, key="btn_salvar_local", use_container_width=True):
+            if st.button(btn_txt_loc, key="btn_salvar_local", width="stretch"):
                 if not l_nome.strip():
                     st.error("Preencha o Nome do Local / CD.")
+                elif l_cep and not digitos(l_cep):
+                    st.error(INVALIDO)
                 elif eh_outros_rest and not l_rest_manual.strip():
                     st.error("Informe manualmente a restrição de horário.")
                 else:
@@ -773,12 +758,13 @@ def render(ctx):
                     for wk in list(st.session_state.keys()):
                         if wk.startswith("cad_loc_"):
                             del st.session_state[wk]
+                    st.session_state.pop("_endereco_local_novo", None)
                     carregar_listas_base.clear()
                     st.toast("Local salvo com sucesso!", icon="✅")
                     st.rerun()
 
             if loc_edit_obj:
-                if st.button("Cancelar Edição de Local", key="cancel_ed_loc", use_container_width=True):
+                if st.button("Cancelar Edição de Local", key="cancel_ed_loc", width="stretch"):
                     st.session_state["edit_loc_id"] = None
                     st.rerun()
 
@@ -809,11 +795,11 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_l_{lid}", use_container_width=True):
+                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_l_{lid}", width="stretch"):
                                 st.session_state["edit_loc_id"] = lid
                                 st.session_state["confirm_ed_loc"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_l_{lid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_ed_l_{lid}", width="stretch"):
                                 st.session_state["confirm_ed_loc"] = None
                                 st.rerun()
 
@@ -823,7 +809,7 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_l_{lid}", use_container_width=True):
+                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_l_{lid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Local).filter_by(id_local=lid).first()
@@ -836,7 +822,7 @@ def render(ctx):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: local já está vinculado a viagens.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_l_{lid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_dl_l_{lid}", width="stretch"):
                                 st.session_state["confirm_dl_loc"] = None
                                 st.rerun()
 
@@ -862,7 +848,7 @@ def render(ctx):
                 )
 
             prefixo_forn = f"cad_forn_{edit_forn_id or 'novo'}_{st.session_state.get('versao_cad_forn', 0)}"
-            with st.form("form_cad_forn", clear_on_submit=False):
+            with st.form("form_cad_forn", clear_on_submit=False, enter_to_submit=False):
                 fn1, fn2 = st.columns(2)
                 f_razao = fn1.text_input(
                     "Razão Social",
@@ -908,22 +894,23 @@ def render(ctx):
                 )
 
                 btn_txt_forn = "Atualizar Fornecedor" if forn_edit_obj else "Cadastrar Fornecedor"
-                if st.form_submit_button(btn_txt_forn, use_container_width=True):
+                if st.form_submit_button(btn_txt_forn, width="stretch"):
                     if not f_fantasia.strip():
                         st.error("Preencha o Nome Fantasia do fornecedor.")
                     else:
                         try:
-                            with SessionLocal() as db:
+                            with cadastro_conferido(SessionLocal, Fornecedor, fornecedores_db,
+                                                    edit_forn_id, cnpj=f_cnpj) as db:
                                 if forn_edit_obj:
                                     obj_f = db.query(Fornecedor).filter_by(id_fornecedor=edit_forn_id).first()
-                                    if obj_f:
-                                        obj_f.razao_social = f_razao.strip() if f_razao.strip() else None
-                                        obj_f.nome_fantasia = f_fantasia.strip()
-                                        obj_f.cnpj = f_cnpj.strip() if f_cnpj.strip() else None
-                                        obj_f.categoria_servico = f_cat
-                                        obj_f.cidade = f_cid.strip()
-                                        obj_f.uf = f_uf.strip().upper()
-                                    st.session_state["edit_forn_id"] = None
+                                    if obj_f is None:
+                                        raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_f.razao_social = f_razao.strip() if f_razao.strip() else None
+                                    obj_f.nome_fantasia = f_fantasia.strip()
+                                    obj_f.cnpj = f_cnpj.strip() if f_cnpj.strip() else None
+                                    obj_f.categoria_servico = f_cat
+                                    obj_f.cidade = f_cid.strip()
+                                    obj_f.uf = f_uf.strip().upper()
                                 else:
                                     db.add(
                                         Fornecedor(
@@ -936,15 +923,18 @@ def render(ctx):
                                         )
                                     )
                                 db.commit()
+                            st.session_state["edit_forn_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_forn"] = st.session_state.get("versao_cad_forn", 0) + 1
                             st.toast("Fornecedor salvo com sucesso!", icon="✅")
                             st.rerun()
+                        except RevisarCadastro as erro:
+                            _avisar_revisao(erro)
                         except IntegrityError:
                             st.error("CNPJ já cadastrado para outro fornecedor.")
 
             if forn_edit_obj:
-                if st.button("Cancelar Edição de Fornecedor", key="cancel_ed_forn", use_container_width=True):
+                if st.button("Cancelar Edição de Fornecedor", key="cancel_ed_forn", width="stretch"):
                     st.session_state["edit_forn_id"] = None
                     st.rerun()
 
@@ -973,11 +963,11 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_f_{fid}", use_container_width=True):
+                            if b_ok.button("✅ Sim, Editar", key=f"ok_ed_f_{fid}", width="stretch"):
                                 st.session_state["edit_forn_id"] = fid
                                 st.session_state["confirm_ed_forn"] = None
                                 st.rerun()
-                            if b_no.button("❌ Cancelar", key=f"no_ed_f_{fid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_ed_f_{fid}", width="stretch"):
                                 st.session_state["confirm_ed_forn"] = None
                                 st.rerun()
 
@@ -987,7 +977,7 @@ def render(ctx):
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
-                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_f_{fid}", use_container_width=True):
+                            if b_ok.button("🗑️ Sim, Excluir", key=f"ok_dl_f_{fid}", width="stretch"):
                                 try:
                                     with SessionLocal() as db:
                                         obj = db.query(Fornecedor).filter_by(id_fornecedor=fid).first()
@@ -1000,7 +990,7 @@ def render(ctx):
                                     st.rerun()
                                 except IntegrityError:
                                     st.error("Não é possível excluir: fornecedor já possui despesas vinculadas.")
-                            if b_no.button("❌ Cancelar", key=f"no_dl_f_{fid}", use_container_width=True):
+                            if b_no.button("❌ Cancelar", key=f"no_dl_f_{fid}", width="stretch"):
                                 st.session_state["confirm_dl_forn"] = None
                                 st.rerun()
 

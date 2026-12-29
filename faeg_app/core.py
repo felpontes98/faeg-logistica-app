@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 
 from database.connection import SessionLocal
+from faeg_app import agenda, coleta, peso, rotas, vinculos
 from database.despesas import registrar_despesa
 from database.conferencia_duplicidades import listar_semelhancas_entre_frete_ciclo
 from database.controle_abastecimentos import calcular_indicadores_abastecimentos
@@ -134,13 +135,12 @@ def calcular_proximo_codigo_viagem(viagens_lista):
 
 
 def formatar_rota_exibicao(origem, destino, fallback_resumo=""):
-    orig = (origem or "").strip()
-    dest = (destino or "").strip()
-    if orig and dest:
-        return f"{orig} -> {dest}"
-    if orig or dest:
-        return orig or dest
-    return (fallback_resumo or "").strip()
+    return rotas.exibir(origem, destino, fallback_resumo)
+
+
+def ler_rota_viagem(vg):
+    return rotas.ler(getattr(vg, "rota_origem", None), getattr(vg, "rota_destino", None),
+                     vg.rota_resumo)
 
 # ==============================================================================
 # FUNÇÕES AUXILIARES, CÁLCULOS AUTOMÁTICOS E PERSISTÊNCIA ENTRE ABAS
@@ -239,36 +239,12 @@ def sync_campo(chave_widget, chave_dado):
         st.session_state["form_data"][chave_dado] = st.session_state[chave_widget]
 
 
-def _atualizar_rota_automatica(locais_lista):
-    """Preenche automaticamente Origem e/ou Destino se estiverem em branco ao escolher os locais."""
-    loc_map = {l["id_local"]: l for l in locais_lista}
-    col_id = get_campo("col_id", 0)
-    ent_id = get_campo("ent_id", 0)
-
-    if col_id and not (get_campo("rota_origem") or "").strip():
-        l_c = loc_map.get(col_id)
-        if l_c and (l_c.get("cidade") or l_c.get("uf")):
-            orig = f"{l_c.get('cidade') or ''}/{l_c.get('uf') or ''}".strip("/")
-            if orig:
-                st.session_state["form_data"]["rota_origem"] = orig
-                if "w_rota_origem" in st.session_state:
-                    del st.session_state["w_rota_origem"]
-
-    if ent_id and not (get_campo("rota_destino") or "").strip():
-        l_e = loc_map.get(ent_id)
-        if l_e and (l_e.get("cidade") or l_e.get("uf")):
-            dest = f"{l_e.get('cidade') or ''}/{l_e.get('uf') or ''}".strip("/")
-            if dest:
-                st.session_state["form_data"]["rota_destino"] = dest
-                if "w_rota_destino" in st.session_state:
-                    del st.session_state["w_rota_destino"]
-
-
-def on_local_select_change(chave_widget, chave_dado, locais_lista):
-    """Sincroniza imediatamente o local escolhido e preenche Origem/Destino se ainda estiverem vazios."""
-    sync_campo(chave_widget, chave_dado)
-    _atualizar_rota_automatica(locais_lista)
-
+def on_local_select_change(locais_lista):
+    """A entrega não altera o vínculo nem a origem da coleta."""
+    ident = st.session_state["w_ent_id"]
+    local = next((l for l in locais_lista if l["id_local"] == ident), None)
+    vinculos.atualizar_local(st.session_state["form_data"], rotas.DESTINO, local)
+    st.session_state["_reler_cadastros"] = True
 
 _WIDGETS_PREVISAO_FINANCEIRA = {
     "w_val_negociado": "valor_negociado",
@@ -357,19 +333,6 @@ def on_val_saldo_change():
             st.session_state["form_data"]["valor_adiant"] = v_adi
             st.session_state["form_data"]["perc_adiant"] = round((v_adi / neg) * 100.0, 2)
         sincronizar_widgets_previsao_financeira()
-
-
-def on_cliente_select_change(locais_lista):
-    """Ao selecionar o Cliente na Etapa 3, vincula automaticamente seu Local de Coleta correspondente."""
-    sync_campo("w_cli_id", "cli_id")
-    cli_id_novo = get_campo("cli_id", 0)
-    if cli_id_novo:
-        local_match = next((l for l in locais_lista if l.get("id_cliente") == cli_id_novo), None)
-        if local_match:
-            st.session_state["form_data"]["col_id"] = local_match["id_local"]
-            if "w_col_id" in st.session_state:
-                del st.session_state["w_col_id"]
-            _atualizar_rota_automatica(locais_lista)
 
 
 def on_tipo_viagem_change():
@@ -468,6 +431,11 @@ def calcular_km_deslocamentos_formulario():
     return round(to_float(get_campo("km_deslocamentos", 0.0)), 2)
 
 
+
+def _dados_local(local):
+    return {k: getattr(local, k) for k in vinculos.CAMPOS_LOCAL}
+
+
 # ==============================================================================
 # CACHE DE DADOS PARA NAVEGAÇÃO INSTANTÂNEA, CONSULTAS E EXPORTAÇÃO COMPLETA
 # ==============================================================================
@@ -519,21 +487,7 @@ def carregar_listas_base():
             }
             for c in session.query(Cliente).order_by(Cliente.razao_social).all()
         ]
-        locais = [
-            {
-                "id_local": l.id_local,
-                "id_cliente": l.id_cliente,
-                "nome_local": l.nome_local,
-                "tipo_instalacao": l.tipo_instalacao,
-                "cep": l.cep,
-                "endereco_completo": l.endereco_completo,
-                "cidade": l.cidade,
-                "uf": l.uf,
-                "contato_portaria": l.contato_portaria,
-                "restricao_horario": l.restricao_horario,
-            }
-            for l in session.query(Local).order_by(Local.nome_local).all()
-        ]
+        locais = [_dados_local(l) for l in session.query(Local).order_by(Local.nome_local).all()]
         fornecedores = [
             {
                 "id_fornecedor": f.id_fornecedor,
@@ -550,18 +504,15 @@ def carregar_listas_base():
         viagens = []
         for vg in viagens_raw:
             cod = resolver_codigo_viagem(vg, vg.ciclo)
-            rota_fmt = formatar_rota_exibicao(
-                getattr(vg, "rota_origem", None),
-                getattr(vg, "rota_destino", None),
-                vg.rota_resumo,
-            )
+            origem, destino, legado = ler_rota_viagem(vg)
+            rota_fmt = formatar_rota_exibicao(origem, destino, legado)
             viagens.append(
                 {
                     "id_viagem": vg.id_viagem,
                     "codigo_viagem": cod,
                     "seq_num": extrair_numero_sequencial(cod, vg.id_viagem),
-                    "rota_origem": getattr(vg, "rota_origem", "") or "",
-                    "rota_destino": getattr(vg, "rota_destino", "") or "",
+                    "rota_origem": origem,
+                    "rota_destino": destino,
                     "rota_resumo": rota_fmt,
                 }
             )
@@ -795,13 +746,8 @@ def carregar_todas_viagens_consulta():
             if ciclo_nome_limpo.startswith("Individual - "):
                 ciclo_nome_limpo = "-"
 
-            origem_str = (getattr(vg, "rota_origem", None) or "").strip()
-            destino_str = (getattr(vg, "rota_destino", None) or "").strip()
-            if not origem_str and not destino_str and vg.rota_resumo and "->" in vg.rota_resumo:
-                partes_r = vg.rota_resumo.split("->", 1)
-                origem_str = partes_r[0].strip()
-                destino_str = partes_r[1].strip()
-            rota_exib = formatar_rota_exibicao(origem_str, destino_str, vg.rota_resumo)
+            origem_str, destino_str, legado = ler_rota_viagem(vg)
+            rota_exib = formatar_rota_exibicao(origem_str, destino_str, legado)
 
             lista.append(
                 {
@@ -982,7 +928,7 @@ def render_navegacao_rodape(idx_atual, menu_itens):
         n1.button(
             "← Etapa Anterior",
             key=f"prev_step_{idx_atual}",
-            use_container_width=True,
+            width="stretch",
             on_click=_mudar_aba_callback,
             args=(menu_itens[idx_atual - 1],),
         )
@@ -990,15 +936,19 @@ def render_navegacao_rodape(idx_atual, menu_itens):
         n3.button(
             "Próxima Etapa →",
             key=f"next_step_{idx_atual}",
-            use_container_width=True,
+            width="stretch",
             on_click=_mudar_aba_callback,
             args=(menu_itens[idx_atual + 1],),
         )
 
 
 def limpar_widgets_viagem():
+    st.session_state.pop("_rec_ativo", None)
+    st.session_state.pop("_rec_proposta", None)
+    for chave in ("_pedido_rota", "_editores_rota", "_focar_previsao_entrega", "_pedido_execucao"):
+        st.session_state.pop(chave, None)
     for k in list(st.session_state.keys()):
-        if k.startswith("w_"):
+        if k.startswith(("w_", "rec_")):
             del st.session_state[k]
 
 
@@ -1007,6 +957,7 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
         return
 
     limpar_widgets_viagem()
+    st.session_state.pop("_pedido_coleta", None)
     st.session_state["km_componentes_editados"] = False
     if id_viagem_escolhida == 0:
         prox_cod = calcular_proximo_codigo_viagem(viagens_lista)
@@ -1015,7 +966,9 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
             "mot_id": 0,
             "vei_id": 0,
             "id_frete": previsualizar_frete(prox_cod),
+            "execucao_coleta": None,
             "saida_coleta_ref": "",
+            "_escolha_saida": "inicial",
             "data_op": date.today(),
             "ciclo_nome": "",
             "tipo_viagem": "Individual",
@@ -1046,13 +999,8 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
             "data_saldo": None,
             "valor_saldo": 0.0,
             "col_id": 0,
-            "data_coleta": date.today(),
-            "hora_plan_col": None,
-            "hora_real_col": None,
             "ent_id": 0,
-            "data_entrega": date.today(),
-            "hora_plan_ent": None,
-            "hora_real_ent": None,
+            **agenda.carregar(),
             "odo_ini": 0,
             "odo_fin": 0,
             "status_viagem": "Planejada",
@@ -1061,6 +1009,10 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
     else:
         with SessionLocal() as session:
             vg = session.query(Viagem).filter_by(id_viagem=id_viagem_escolhida).first()
+            if not vg:
+                st.error("O frete selecionado deixou de estar disponível.")
+                st.button("Voltar ao início", on_click=_iniciar_nova_viagem)
+                st.stop()
             if vg:
                 ciclo = vg.ciclo
                 fin, cli = financeiro_e_cliente_do_frete(vg)
@@ -1075,12 +1027,7 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                 if tipo_vg_db == "Individual":
                     ciclo_exib = ""
 
-                origem_db = (getattr(vg, "rota_origem", None) or "").strip()
-                destino_db = (getattr(vg, "rota_destino", None) or "").strip()
-                if not origem_db and not destino_db and vg.rota_resumo and "->" in vg.rota_resumo:
-                    partes_r = vg.rota_resumo.split("->", 1)
-                    origem_db = partes_r[0].strip()
-                    destino_db = partes_r[1].strip()
+                origem_db, destino_db, legado = ler_rota_viagem(vg)
 
                 st.session_state["form_data"] = {
                     "id_viagem_label": resolver_codigo_viagem(vg, ciclo),
@@ -1088,6 +1035,7 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                     "mot_id": vg.id_motorista or 0,
                     "vei_id": vg.id_veiculo or 0,
                     "id_frete": vg.id_frete_externo or "",
+                    "execucao_coleta": vg.execucao_coleta,
                     "saida_coleta_ref": f"s:{vg.id_saida_coleta}" if vg.id_saida_coleta else "",
                     "data_op": vg.data_criacao.date() if vg.data_criacao else date.today(),
                     "ciclo_nome": ciclo_exib,
@@ -1095,6 +1043,7 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                     "tipo_frete": tipo_fr_db,
                     "rota_origem": origem_db,
                     "rota_destino": destino_db,
+                    "_rota_legada": legado,
                     "km_rota": to_float(vg.km_rota_planejado),
                     "km_deslocamentos": to_float(ciclo.km_deslocamentos_operacionais) if ciclo else 0.0,
                     "km_saida_entre_coletas": to_float(ciclo.km_saida_entre_coletas) if ciclo else 0.0,
@@ -1122,17 +1071,16 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
                     "data_saldo": fin.data_prevista_saldo if fin else None,
                     "valor_saldo": to_float(fin.valor_saldo) if fin else 0.0,
                     "col_id": vg.id_local_coleta or 0,
-                    "data_coleta": vg.data_coleta or date.today(),
-                    "hora_plan_col": vg.hora_planejada_coleta,
-                    "hora_real_col": vg.hora_real_coleta,
                     "ent_id": vg.id_local_entrega or 0,
-                    "data_entrega": vg.data_entrega or date.today(),
-                    "hora_plan_ent": vg.hora_planejada_entrega,
-                    "hora_real_ent": vg.hora_real_entrega,
+                    **agenda.carregar(vg),
                     "odo_ini": to_int(vg.odometro_inicial),
                     "odo_fin": to_int(vg.odometro_final),
                     "status_viagem": situacao_operacional(vg.status_viagem),
                 }
+                if vg.local_coleta is not None:
+                    vinculos.registrar_coleta(
+                        st.session_state["form_data"], _dados_local(vg.local_coleta), salva=True,
+                    )
         st.session_state["despesas_temp"] = []
 
     st.session_state["loaded_viagem_id"] = id_viagem_escolhida
@@ -1385,6 +1333,29 @@ def salvar_km_deslocamentos_ciclo(ciclo):
             ciclo.km_retorno_operacional = to_float(get_campo("km_retorno_operacional", 0.0))
 
 
+def _revalidar_na_sessao(session, form):
+    """Verificar as referências atuais na transação, antes de reservar um código."""
+    dados = {}
+    for campo, modelo in (("mot_id", Motorista), ("vei_id", Veiculo), ("cli_id", Cliente)):
+        ident = form[campo]
+        dados[campo] = {ident} if session.get(modelo, ident) is not None else set()
+    locais = session.query(Local).filter(
+        (Local.id_local.in_([form["col_id"], form["ent_id"]]))
+        | (Local.id_cliente == form["cli_id"])
+    ).all()
+    dados["col_id"] = dados["ent_id"] = {l.id_local: _dados_local(l) for l in locais}
+    return vinculos.revalidar(form, dados)
+
+
+def _orientacao_rascunho():
+    return "" if st.session_state.get("viagem_ativa_id") else " Você pode salvar um rascunho."
+
+
+def _avisar_vinculos(campos):
+    nomes = ", ".join(vinculos.CAMPOS[k] for k in campos)
+    st.error(f"Confira os vínculos antes de concluir. Faltam {nomes}." + _orientacao_rascunho())
+
+
 def salvar_viagem_completa(id_viagem_atual, viagens_lista):
     mot_id = get_campo("mot_id", 0)
     vei_id = get_campo("vei_id", 0)
@@ -1400,12 +1371,24 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
     codigo_digitado = (get_campo("id_viagem_label") or prox_cod).strip().upper()
     saida_ref = get_campo("saida_coleta_ref", "")
 
-    if not all([mot_id, vei_id, cli_id, col_id, ent_id]):
-        st.error(
-            "Para concluir o cadastro, selecione obrigatoriamente: Motorista (1), Veículo (1), "
-            "Cliente (3), Local de Coleta (5) e Local de Entrega (6). "
-            "Se ainda não tiver essas informações, clique em Salvar rascunho."
-        )
+    form = st.session_state["form_data"]
+    faltam = [k for k in vinculos.CAMPOS if not form.get(k)]
+    if not form.get("_aceite_coleta") and "col_id" not in faltam:
+        faltam.append("col_id")
+    if faltam:
+        _avisar_vinculos(faltam)
+        return
+    execucao = form.get("execucao_coleta")
+    if not coleta.valido(execucao):
+        st.error("Revise a execução da coleta na etapa 5 antes de concluir.")
+        return
+    pendentes = rotas.pendencias(form)
+    if pendentes:
+        st.error("Revise a rota na etapa 2 (" + ", ".join(pendentes) + ")." + _orientacao_rascunho())
+        return
+    conferencia_peso = peso.conferir(form)
+    if conferencia_peso.pendente:
+        st.error("Revise o peso na etapa 2. " + conferencia_peso.aviso + _orientacao_rascunho())
         return
 
     if tipo_viagem_val == "Ciclo" and not ciclo_num_val:
@@ -1425,14 +1408,11 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
         )
         return
 
-    data_coleta = get_campo("data_coleta")
-    data_entrega = get_campo("data_entrega")
-    if data_coleta is not None and data_entrega is not None and data_entrega < data_coleta:
-        st.error(
-            "A data de entrega não pode ser anterior à data de coleta. "
-            "Confira as datas nas Etapas 5 e 6 antes de salvar a viagem."
-        )
+    erros_agenda = [a.texto for a in agenda.validar(form) if a.bloqueia]
+    if erros_agenda:
+        st.error(" ".join(erros_agenda))
         return
+    horarios = agenda.para_viagem(form)
 
     odo_ini = to_int(get_campo("odo_ini", 0))
     odo_fin = to_int(get_campo("odo_fin", 0))
@@ -1443,12 +1423,26 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
     km_real = (odo_fin - odo_ini) if odo_ini > 0 and odo_fin > 0 else 0
     nome_ciclo = ciclo_num_val if tipo_viagem_val == "Ciclo" else f"Individual - {codigo_digitado}"
 
-    origem_val = (get_campo("rota_origem") or "").strip()
-    destino_val = (get_campo("rota_destino") or "").strip()
-    rota_resumo_val = formatar_rota_exibicao(origem_val, destino_val)
+    revisoes = rotas.revisoes(form)
 
     try:
         with SessionLocal() as session:
+            faltam = _revalidar_na_sessao(session, form)
+            if faltam:
+                carregar_listas_base.clear()
+                for campo in faltam:
+                    st.session_state.pop(f"w_{campo}", None)
+                _avisar_vinculos(faltam)
+                return
+            if rotas.revisoes(form) != revisoes or rotas.pendencias(form):
+                carregar_listas_base.clear()
+                st.error("O cadastro mudou. Revise a rota na etapa 2 e os horários de portaria "
+                         "nas etapas 5 e 6 antes de concluir.")
+                return
+            origem_val = form[rotas.ORIGEM].strip()
+            destino_val = form[rotas.DESTINO].strip()
+            # Conservar o separador de armazenamento usado pelos relatórios legados.
+            rota_resumo_val = f"{origem_val} -> {destino_val}"
             if id_viagem_atual == 0:
                 codigo_digitado, id_frete_digitado = reservar_identificadores(session)
                 if tipo_viagem_val != "Ciclo":
@@ -1520,6 +1514,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                     id_motorista=mot_id,
                     id_veiculo=vei_id,
                     id_local_coleta=col_id,
+                    execucao_coleta=execucao,
                     id_local_entrega=ent_id,
                     codigo_viagem=codigo_digitado,
                     id_frete_externo=id_frete_digitado or None,
@@ -1539,12 +1534,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                     cte_numero=get_campo("cte") or None,
                     mdfe_numero=get_campo("mdfe") or None,
                     ciot_numero=get_campo("ciot") or None,
-                    data_coleta=get_campo("data_coleta"),
-                    hora_planejada_coleta=get_campo("hora_plan_col"),
-                    hora_real_coleta=get_campo("hora_real_col"),
-                    data_entrega=get_campo("data_entrega"),
-                    hora_planejada_entrega=get_campo("hora_plan_ent"),
-                    hora_real_entrega=get_campo("hora_real_ent"),
+                    **horarios,
                     odometro_inicial=odo_ini,
                     odometro_final=odo_fin,
                     km_real_rodado=km_real,
@@ -1683,6 +1673,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                     vg.id_motorista = mot_id
                     vg.id_veiculo = vei_id
                     vg.id_local_coleta = col_id
+                    vg.execucao_coleta = execucao
                     vg.id_local_entrega = ent_id
                     vg.id_frete_externo = id_frete_digitado or None
                     vg.status_viagem = get_campo("status_viagem", "Planejada")
@@ -1700,12 +1691,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista):
                     vg.cte_numero = get_campo("cte") or None
                     vg.mdfe_numero = get_campo("mdfe") or None
                     vg.ciot_numero = get_campo("ciot") or None
-                    vg.data_coleta = get_campo("data_coleta")
-                    vg.hora_planejada_coleta = get_campo("hora_plan_col")
-                    vg.hora_real_coleta = get_campo("hora_real_col")
-                    vg.data_entrega = get_campo("data_entrega")
-                    vg.hora_planejada_entrega = get_campo("hora_plan_ent")
-                    vg.hora_real_entrega = get_campo("hora_real_ent")
+                    for atributo, valor in horarios.items():
+                        setattr(vg, atributo, valor)
                     vg.odometro_inicial = odo_ini
                     vg.odometro_final = odo_fin
                     vg.km_real_rodado = km_real

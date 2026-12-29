@@ -148,7 +148,7 @@ def render(ctx):
                 for v in filtradas
             ]
         )
-        st.dataframe(df_cons, use_container_width=True, hide_index=True)
+        st.dataframe(df_cons, width="stretch", hide_index=True)
 
         st.markdown('<div class="sec-subtitle">Abrir Viagem para Visualizar ou Editar</div>', unsafe_allow_html=True)
         ac1, ac2, ac3 = st.columns([2.6, 1.5, 1.5])
@@ -167,7 +167,7 @@ def render(ctx):
             st.button(
                 "✏️ Editar Viagem",
                 key="btn_editar_viagem_consulta",
-                use_container_width=True,
+                width="stretch",
                 on_click=_abrir_viagem_para_edicao,
                 args=(vg_escolhida_abrir, "1. Frota FAEG"),
             )
@@ -188,7 +188,7 @@ def render(ctx):
                 data=xlsx_cons,
                 file_name="Base_Completa_FAEG.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
+                width="stretch",
             )
         st.caption(
             "Os filtros acima alteram apenas a consulta na tela. "

@@ -50,7 +50,7 @@ A receita do ciclo é a soma das negociações individuais dos fretes vinculados
 
 ## Criação e evolução do esquema
 
-Na inicialização, `sincronizar_colunas_banco()` cria estruturas ausentes e realiza ajustes de colunas e índices. A evolução do esquema utiliza atualmente essa sincronização; migrações versionadas integram o planejamento técnico. Alterações estruturais seguem o procedimento de backup e execução em PostgreSQL isolado.
+A abertura confere as 20 tabelas e as colunas mapeadas. As [migrações manuais V018 e V019](V018_plano.md) incluem a janela de entrega e a execução da coleta em `viagens`. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura.
 
 O comando `python -m database.diagnostico_ciclos` executa o diagnóstico de ciclos com a conexão definida em `DATABASE_URL`. A importação de planilha disponibiliza prévia e conferência; a gravação automática não integra o fluxo regular do MVP.
 

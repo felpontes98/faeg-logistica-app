@@ -4,6 +4,7 @@ import base64
 import io
 import os
 import zlib
+from textwrap import wrap
 from datetime import date
 
 import pandas as pd
@@ -499,106 +500,101 @@ def gerar_pdf_relatorio(dados_resumo, despesas_lista):
             f"BT {font} {size} Tf {r:.3f} {g:.3f} {b:.3f} rg {x:.1f} {y:.1f} Td ({_pdf_esc(txt)}) Tj ET"
         )
 
-    rect(0, 0, 595, 76, 0.051, 0.149, 0.235)
-    rect(0, 76, 595, 5, 0.953, 0.302, 0.145)
-    text(40, 34, "FAEG - GESTAO LOGISTICA E OPERACIONAL", size=15, bold=True, r=1, g=1, b=1)
-    text(
-        40,
-        54,
-        "Demonstrativo Operacional e Financeiro da Viagem (DRE)",
-        size=10,
-        bold=False,
-        r=0.671,
-        g=0.808,
-        b=0.882,
-    )
-    text(440, 54, f"Emissao: {date.today().strftime('%d/%m/%Y')}", size=9, bold=False, r=0.914, g=0.914, b=0.914)
+    def linhas(valor, largura):
+        texto = "" if valor is None else " ".join(str(valor).split())
+        return wrap(texto or "-", width=largura, break_on_hyphens=False)
 
-    rect(40, 98, 515, 22, 0.914, 0.914, 0.914)
-    text(48, 113, "1. RESUMO DA OPERACAO", size=10, bold=True)
+    def cabecalho(continuacao=False):
+        nonlocal cmds
+        if continuacao:
+            paginas.append(cmds)
+            cmds = []
+        rect(0, 0, 595, 76, 0.051, 0.149, 0.235)
+        rect(0, 76, 595, 5, 0.953, 0.302, 0.145)
+        text(40, 32, "FAEG - GESTÃO LOGÍSTICA E OPERACIONAL", size=15, bold=True, r=1, g=1, b=1)
+        if continuacao:
+            referencia = f"Viagem {dados_resumo['codigo']}  |  Frete {dados_resumo['id_frete']}"
+            for pos, linha in enumerate(linhas(referencia, 62)):
+                text(40, 49 + 11 * pos, linha, size=8, r=0.671, g=0.808, b=0.882)
+        else:
+            text(40, 54, "Demonstrativo operacional e financeiro da viagem", size=10, r=0.671, g=0.808, b=0.882)
+            text(440, 54, f"Emissão: {date.today():%d/%m/%Y}", size=9, r=0.914, g=0.914, b=0.914)
+        return 98
 
-    y = 136
+    def secao(y, titulo):
+        rect(40, y, 515, 22, 0.914, 0.914, 0.914)
+        text(48, y + 15, titulo, size=10, bold=True)
+        return y + 38
+
+    y = secao(cabecalho(), "1. RESUMO DA OPERAÇÃO")
     pares_op = [
-        ("Codigo Viagem:", dados_resumo["codigo"], "ID Frete:", dados_resumo["id_frete"]),
-        ("Cliente:", dados_resumo["cliente"], "Ciclo:", dados_resumo["ciclo"]),
-        ("Motorista:", dados_resumo["motorista"], "Veiculo / Placa:", dados_resumo["veiculo"]),
-        ("Origem:", dados_resumo["origem"], "Destino:", dados_resumo["destino"]),
-        ("Tipo Viagem:", dados_resumo["tipo_viagem"], "Tipo / Origem Frete:", dados_resumo["frete_info"]),
-        ("Situacao:", dados_resumo["status"], "KM Real Rodado:", dados_resumo["km_real_fmt"]),
+        ("Código da viagem", "codigo", "ID do frete", "id_frete"),
+        ("Cliente", "cliente", "Ciclo", "ciclo"),
+        ("Motorista", "motorista", "Veículo / placa", "veiculo"),
+        ("Origem", "origem", "Destino", "destino"),
+        ("Tipo de viagem", "tipo_viagem", "Tipo / origem do frete", "frete_info"),
+        ("Situação", "status", "KM real rodado", "km_real_fmt"),
     ]
-    for l1, v1, l2, v2 in pares_op:
-        text(42, y, l1, size=9, bold=True, r=0.35, g=0.40, b=0.48)
-        text(128, y, str(v1)[:34], size=9, bold=False)
-        text(310, y, l2, size=9, bold=True, r=0.35, g=0.40, b=0.48)
-        text(412, y, str(v2)[:30], size=9, bold=False)
-        y += 18
+    for l1, k1, l2, k2 in pares_op:
+        esquerda = linhas(dados_resumo[k1], 27)
+        direita = linhas(dados_resumo[k2], 27)
+        altura = 19 + 11 * max(len(esquerda), len(direita))
+        if y + altura > 790:
+            y = secao(cabecalho(True), "1. RESUMO DA OPERAÇÃO (CONTINUAÇÃO)")
+        for x, titulo, valores in ((42, l1, esquerda), (310, l2, direita)):
+            text(x, y, titulo, size=8, bold=True, r=0.35, g=0.40, b=0.48)
+            for i, valor in enumerate(valores, 1):
+                text(x, y + 11 * i, valor, size=9)
+        y += altura
 
-    y += 10
-    rect(40, y, 515, 22, 0.914, 0.914, 0.914)
-    text(48, y + 15, "2. FECHAMENTO FINANCEIRO (DRE) E INDICADORES (KPIs)", size=10, bold=True)
-    y += 38
-
+    # Preservar o quadro financeiro inteiro na mesma página.
+    y = secao(cabecalho(True) if y + 200 > 790 else y + 10, "2. FECHAMENTO FINANCEIRO E INDICADORES")
     rect(40, y - 14, 515, 92, 0.051, 0.149, 0.235)
-    text(55, y + 4, "Receita Total Considerada:", size=10, bold=False, r=0.671, g=0.808, b=0.882)
+    text(55, y + 4, "Receita total considerada", size=10, r=0.671, g=0.808, b=0.882)
     text(390, y + 4, dados_resumo["receita_fmt"], size=11, bold=True, r=1, g=1, b=1)
-    y += 22
-    text(55, y + 4, "Custos Totais de Viagem:", size=10, bold=False, r=0.671, g=0.808, b=0.882)
-    text(390, y + 4, f"- {dados_resumo['despesa_fmt']}", size=11, bold=True, r=0.953, g=0.302, b=0.145)
-    y += 26
-    text(55, y + 4, "RESULTADO OPERACIONAL PARCIAL:", size=10, bold=True, r=1, g=1, b=1)
-    text(390, y + 4, dados_resumo["resultado_fmt"], size=13, bold=True, r=1, g=1, b=1)
-    y += 46  # Reserva espaço entre o painel escuro e os indicadores complementares.
+    text(55, y + 26, "Custos totais da viagem", size=10, r=0.671, g=0.808, b=0.882)
+    text(390, y + 26, f"- {dados_resumo['despesa_fmt']}", size=11, bold=True, r=1, g=0.67, b=0.46)
+    text(55, y + 52, "RESULTADO OPERACIONAL PARCIAL", size=10, bold=True, r=1, g=1, b=1)
+    text(390, y + 52, dados_resumo["resultado_fmt"], size=13, bold=True, r=1, g=1, b=1)
+    y += 94
+    text(42, y, f"Custo por KM: {dados_resumo['custo_km_fmt']}", size=9, bold=True)
+    text(310, y, f"Margem operacional: {dados_resumo['margem_fmt']}", size=9, bold=True)
+    text(42, y + 16, f"Parcelas previstas: {dados_resumo['parcelas_previstas_fmt']}", size=9)
+    text(42, y + 36, f"Recebido de fato: {dados_resumo['recebido_real_fmt']}", size=10, bold=True)
+    text(310, y + 36, f"Saldo a receber: {dados_resumo['saldo_receber_fmt']}", size=10, bold=True)
+    y += 58
 
-    text(42, y, f"Custo por KM: {dados_resumo['custo_km_fmt']}", size=10, bold=True)
-    text(250, y, f"Margem Operacional: {dados_resumo['margem_fmt']}", size=10, bold=True)
-    text(420, y, f"Parcelas previstas: {dados_resumo['parcelas_previstas_fmt']}", size=8, bold=False)
-    y += 24
-    text(42, y, f"Recebido de fato: {dados_resumo['recebido_real_fmt']}", size=10, bold=True)
-    text(310, y, f"Saldo a receber: {dados_resumo['saldo_receber_fmt']}", size=10, bold=True)
-    y += 22
-
-    rect(40, y, 515, 22, 0.914, 0.914, 0.914)
-    text(48, y + 15, "3. DETALHAMENTO DE DESPESAS DA VIAGEM", size=10, bold=True)
-    y += 36
-
-    rect(40, y - 12, 515, 18, 0.051, 0.149, 0.235)
-    text(46, y, "Categoria", size=8, bold=True, r=1, g=1, b=1)
-    text(175, y, "Descricao / Local", size=8, bold=True, r=1, g=1, b=1)
-    text(370, y, "Qtd", size=8, bold=True, r=1, g=1, b=1)
-    text(420, y, "Unitario", size=8, bold=True, r=1, g=1, b=1)
-    text(488, y, "Total", size=8, bold=True, r=1, g=1, b=1)
-    y += 18
+    def tabela(y, continuacao=False):
+        titulo = "3. DETALHAMENTO DE DESPESAS DA VIAGEM"
+        y = secao(y, titulo + (" (CONTINUAÇÃO)" if continuacao else ""))
+        rect(40, y - 12, 515, 18, 0.051, 0.149, 0.235)
+        for x, rotulo in ((46, "Categoria"), (175, "Descrição / local"), (370, "Qtd"),
+                          (420, "Unitário"), (488, "Total")):
+            text(x, y, rotulo, size=8, bold=True, r=1, g=1, b=1)
+        return y + 18
 
     if not despesas_lista:
-        text(46, y, "Nenhuma despesa lancada nesta viagem.", size=9, bold=False)
-    else:
-        for idx_d, d in enumerate(despesas_lista):
-            if y > 785:
-                paginas.append(cmds)
-                cmds = []
-                rect(0, 0, 595, 76, 0.051, 0.149, 0.235)
-                rect(0, 76, 595, 5, 0.953, 0.302, 0.145)
-                text(40, 35, "FAEG - DESPESAS DA VIAGEM (CONTINUACAO)", size=14, bold=True, r=1, g=1, b=1)
-                text(40, 55, f"Viagem: {dados_resumo['codigo']}  |  Frete: {dados_resumo['id_frete']}", size=10,
-                     r=0.671, g=0.808, b=0.882)
-                rect(40, 105, 515, 22, 0.914, 0.914, 0.914)
-                text(48, 120, "3. DETALHAMENTO DE DESPESAS DA VIAGEM (CONTINUACAO)", size=10, bold=True)
-                y = 152
-                rect(40, y - 12, 515, 18, 0.051, 0.149, 0.235)
-                text(46, y, "Categoria", size=8, bold=True, r=1, g=1, b=1)
-                text(175, y, "Descricao / Local", size=8, bold=True, r=1, g=1, b=1)
-                text(370, y, "Qtd", size=8, bold=True, r=1, g=1, b=1)
-                text(420, y, "Unitario", size=8, bold=True, r=1, g=1, b=1)
-                text(488, y, "Total", size=8, bold=True, r=1, g=1, b=1)
-                y += 18
-            if idx_d % 2 == 1:
-                rect(40, y - 11, 515, 16, 0.965, 0.972, 0.985)
-            text(46, y, str(d["tipo"])[:22], size=8)
-            text(175, y, str(d["desc"])[:34], size=8)
-            text(370, y, f"{d['qtd']:.2f}", size=8)
-            text(420, y, d["unit_fmt"], size=8)
-            text(488, y, d["total_fmt"], size=8, bold=True)
-            y += 16
+        y = tabela(cabecalho(True) if y + 70 > 790 else y)
+        text(46, y, "Nenhuma despesa lançada nesta viagem.", size=9)
+    for idx, d in enumerate(despesas_lista):
+        categoria = linhas(d["tipo"], 15)
+        descricao = linhas(d["desc"], 23)
+        altura = 6 + 10 * max(len(categoria), len(descricao))
+        # Só imprimir um cabeçalho se a próxima linha couber por inteiro.
+        if idx == 0:
+            y = tabela(cabecalho(True) if y + 56 + altura > 790 else y)
+        elif y + altura > 790:
+            y = tabela(cabecalho(True), continuacao=True)
+        if idx % 2:
+            rect(40, y - 11, 515, altura, 0.965, 0.972, 0.985)
+        for i, linha in enumerate(categoria):
+            text(46, y + 10 * i, linha, size=8)
+        for i, linha in enumerate(descricao):
+            text(175, y + 10 * i, linha, size=8)
+        text(370, y, f"{d['qtd']:.2f}".replace(".", ","), size=8)
+        text(420, y, d["unit_fmt"], size=8)
+        text(488, y, d["total_fmt"], size=8, bold=True)
+        y += altura
 
     paginas.append(cmds)
     return _compilar_pdf_paginas(paginas)
@@ -620,18 +616,36 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
             f"BT {font} {size} Tf {r:.3f} {g:.3f} {b:.3f} rg {x:.1f} {y:.1f} Td ({_pdf_esc(txt)}) Tj ET"
         )
 
+    # A data fica na linha do título. O espaço ocupado pelos filtros é reservado
+    # em todas as páginas, inclusive quando a razão social exige várias linhas.
+    descricao = " ".join(resumo_geral["filtro_desc"].split())
+    selecao, separador, cliente = descricao.partition(" | Cliente: ")
+    operacao, divisao, financeiro = selecao.partition(" | Financeiro: ")
+    if divisao and len(selecao) > 64:
+        linhas_filtro = [operacao, "Financeiro: " + financeiro]
+    else:
+        linhas_filtro = wrap(selecao, width=64, break_on_hyphens=False)
+    if separador:
+        linhas_filtro += wrap("Cliente: " + cliente, width=64, break_on_hyphens=False)
+
+    def cabecalho_painel():
+        altura = 44 + 12 * len(linhas_filtro)
+        rect(0, 0, 595, altura, 0.051, 0.149, 0.235)
+        rect(0, altura, 595, 4, 0.953, 0.302, 0.145)
+        text(40, 27, "FAEG - RELATÓRIO EXECUTIVO CONSOLIDADO", size=14, bold=True, r=1, g=1, b=1)
+        text(445, 27, f"Emissão: {date.today():%d/%m/%Y}", size=9, r=0.914, g=0.914, b=0.914)
+        for i, linha in enumerate(linhas_filtro):
+            text(40, 46 + 12 * i, linha, size=8, r=0.804, g=0.875, b=0.937)
+        return altura + 19
+
     def pagina_continuacao(titulo):
         nonlocal cmds
         paginas.append(cmds)
         cmds = []
-        rect(0, 0, 595, 76, 0.051, 0.149, 0.235)
-        rect(0, 76, 595, 5, 0.953, 0.302, 0.145)
-        text(40, 34, "FAEG - RELATORIO EXECUTIVO CONSOLIDADO (BI)", size=14, bold=True, r=1, g=1, b=1)
-        text(40, 54, f"Filtro aplicado: {resumo_geral['filtro_desc']}", size=9,
-             r=0.671, g=0.808, b=0.882)
-        rect(40, 103, 515, 22, 0.914, 0.914, 0.914)
-        text(48, 118, titulo, size=10, bold=True)
-        return 150
+        topo = cabecalho_painel()
+        rect(40, topo, 515, 22, 0.914, 0.914, 0.914)
+        text(48, topo + 15, titulo, size=10, bold=True)
+        return topo + 38
 
     def cabecalho_ranking(y_linha):
         rect(40, y_linha - 12, 515, 18, 0.051, 0.149, 0.235)
@@ -645,29 +659,15 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
     def cabecalho_categorias(y_linha):
         rect(40, y_linha - 12, 515, 18, 0.051, 0.149, 0.235)
         text(46, y_linha, "Categoria de Despesa", size=8, bold=True, r=1, g=1, b=1)
-        text(330, y_linha, "Participacao (%)", size=8, bold=True, r=1, g=1, b=1)
+        text(330, y_linha, "Participação (%)", size=8, bold=True, r=1, g=1, b=1)
         text(455, y_linha, "Total Acumulado", size=8, bold=True, r=1, g=1, b=1)
         return y_linha + 18
 
-    rect(0, 0, 595, 76, 0.051, 0.149, 0.235)
-    rect(0, 76, 595, 5, 0.953, 0.302, 0.145)
-    text(40, 34, "FAEG - RELATORIO EXECUTIVO CONSOLIDADO (BI)", size=14, bold=True, r=1, g=1, b=1)
-    text(
-        40,
-        54,
-        f"Filtro aplicado: {resumo_geral['filtro_desc']}",
-        size=9,
-        bold=False,
-        r=0.671,
-        g=0.808,
-        b=0.882,
-    )
-    text(440, 54, f"Emissao: {date.today().strftime('%d/%m/%Y')}", size=9, bold=False, r=0.914, g=0.914, b=0.914)
+    topo = cabecalho_painel()
+    rect(40, topo, 515, 22, 0.914, 0.914, 0.914)
+    text(48, topo + 15, "1. INDICADORES DAS VIAGENS SELECIONADAS", size=10, bold=True)
 
-    rect(40, 96, 515, 22, 0.914, 0.914, 0.914)
-    text(48, 111, "1. INDICADORES GLOBAIS DA OPERACAO", size=10, bold=True)
-
-    y = 136
+    y = topo + 40
     rect(40, y - 12, 515, 96, 0.051, 0.149, 0.235)
     text(55, y + 6, f"Total de Viagens: {resumo_geral['qtd_viagens']}", size=10, bold=True, r=0.671, g=0.808, b=0.882)
     text(310, y + 6, f"KM Registrado: {resumo_geral['km_total_fmt']}", size=10, bold=True, r=0.671, g=0.808, b=0.882)
@@ -679,14 +679,14 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
     y += 26
     text(55, y + 6, "RESULTADO OPERACIONAL PARCIAL:", size=10, bold=True, r=1, g=1, b=1)
     text(275, y + 6, resumo_geral["resultado_fmt"], size=12, bold=True, r=1, g=1, b=1)
-    text(430, y + 6, f"Margem: {resumo_geral['margem_fmt']}", size=10, bold=True, r=0.671, g=0.808, b=0.882)
+    text(420, y + 6, f"Margem: {resumo_geral['margem_fmt']}", size=9, bold=True, r=0.671, g=0.808, b=0.882)
     text(55, y + 27, f"Recebido de fato: {resumo_geral['recebido_fmt']}", size=9, bold=True, r=1, g=1, b=1)
     text(300, y + 27, f"Saldo em aberto: {resumo_geral['saldo_fmt']}", size=9, bold=True, r=1, g=1, b=1)
 
     y += 42
     rect(40, y, 515, 22, 0.914, 0.914, 0.914)
     text(48, y + 15, "2. DESEMPENHO POR CLIENTE (SEM RATEIO)", size=10, bold=True)
-    y += 34
+    y += 38
 
     y = cabecalho_ranking(y)
 
@@ -695,16 +695,19 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
         y += 18
     else:
         for idx_c, rc in enumerate(ranking_clientes):
-            if y > 785:
-                y = cabecalho_ranking(pagina_continuacao("2. DESEMPENHO POR CLIENTE (CONTINUACAO)"))
+            linhas = wrap(" ".join(str(rc["cliente"]).split()), width=24, break_on_hyphens=False) or ["-"]
+            altura = 16 + 10 * (len(linhas) - 1)
+            if y + altura - 16 > 790:
+                y = cabecalho_ranking(pagina_continuacao("2. DESEMPENHO POR CLIENTE (CONTINUAÇÃO)"))
             if idx_c % 2 == 1:
-                rect(40, y - 11, 515, 16, 0.965, 0.972, 0.985)
-            text(46, y, str(rc["cliente"])[:34], size=8)
+                rect(40, y - 11, 515, altura, 0.965, 0.972, 0.985)
+            for i, linha in enumerate(linhas):
+                text(46, y + i * 10, linha, size=8)
             text(255, y, str(rc["viagens"]), size=8)
             text(300, y, rc["receita_fmt"], size=8)
             text(385, y, rc["despesa_fmt"], size=8)
             text(470, y, rc["resultado_fmt"], size=8, bold=True)
-            y += 16
+            y += altura
 
     y += 14
     if y + 68 > 785:
@@ -712,15 +715,15 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
     else:
         rect(40, y, 515, 22, 0.914, 0.914, 0.914)
         text(48, y + 15, "3. DESPESAS POR FRETE / CATEGORIA (SEM RATEIO)", size=10, bold=True)
-        y += 34
+        y += 38
     y = cabecalho_categorias(y)
 
     if not despesas_categorias:
         text(46, y, "Nenhuma despesa registrada no filtro atual.", size=9)
     else:
         for idx_cat, dc in enumerate(despesas_categorias):
-            if y > 785:
-                y = cabecalho_categorias(pagina_continuacao("3. DESPESAS POR CATEGORIA (CONTINUACAO)"))
+            if y > 790:
+                y = cabecalho_categorias(pagina_continuacao("3. DESPESAS POR CATEGORIA (CONTINUAÇÃO)"))
             if idx_cat % 2 == 1:
                 rect(40, y - 11, 515, 16, 0.965, 0.972, 0.985)
             text(46, y, str(dc["categoria"])[:42], size=8)

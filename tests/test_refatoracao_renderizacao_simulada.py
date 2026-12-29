@@ -14,11 +14,11 @@ def test_onze_etapas_renderizam_sem_excecoes_no_ambiente_simulado():
     env = dict(os.environ)
     env["DATABASE_URL"] = "sqlite:///:memory:"
     processo = subprocess.run(
-        [sys.executable, "tests/helpers/smoke_streamlit_simulado.py"],
+        [sys.executable, "-X", "utf8", "tests/helpers/smoke_streamlit_simulado.py"],
         cwd=ROOT,
         env=env,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=45,
         check=False,
     )

@@ -26,6 +26,7 @@ from faeg_app.core import (
     to_int,
 )
 from faeg_app.reporting import gerar_excel_base_completa, gerar_pdf_relatorio, gerar_pdf_relatorio_consolidado
+from faeg_app.filtros import FiltrosPainel, clientes_sem_margem, rotulo_cliente, situacao_financeira
 
 
 def render(ctx):
@@ -178,7 +179,7 @@ def render(ctx):
                 data=pdf_bytes,
                 file_name=f"Relatorio_{id_label_ctx}.pdf",
                 mime="application/pdf",
-                use_container_width=True,
+                width="stretch",
                 key="dl_pdf_viagem_ativa",
             )
         with b_xls:
@@ -187,7 +188,7 @@ def render(ctx):
                 data=xlsx_bytes_completo,
                 file_name="Base_Completa_FAEG.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
+                width="stretch",
                 key="dl_xlsx_viagem_ativa",
             )
 
@@ -225,30 +226,24 @@ def render(ctx):
                     key="bi_filtro_tipo",
                 )
             with fg3:
-                clientes_bi_ops = ["Todos"] + sorted(
+                clientes_bi_ops = [None] + sorted(
                     list({v["cliente"] for v in todas_vg_exp if v["cliente"] and v["cliente"] != "-"})
                 )
                 bi_cliente = st.selectbox(
                     "CLIENTE CONTRATANTE",
                     clientes_bi_ops,
+                    format_func=rotulo_cliente,
                     key="bi_filtro_cliente",
                 )
 
-            vg_bi_filtradas = todas_vg_exp
-            filtro_financeiro = st.selectbox("Situação financeira", ["Todas"] + sorted({v.get("financeiro", "Sem recebimento") for v in vg_bi_filtradas}), key="bi_financeiro")
-            if filtro_financeiro != "Todas":
-                vg_bi_filtradas = [v for v in vg_bi_filtradas if v.get("financeiro") == filtro_financeiro]
-            if bi_status != "Todas":
-                vg_bi_filtradas = [v for v in vg_bi_filtradas if v["status"] == bi_status]
-            if bi_tipo != "Todos":
-                vg_bi_filtradas = [v for v in vg_bi_filtradas if v["tipo_viagem"] == bi_tipo]
-            if bi_cliente != "Todos":
-                vg_bi_filtradas = [v for v in vg_bi_filtradas if v["cliente"] == bi_cliente]
-
-            cods_bi_ativos = {v["codigo_viagem"] for v in vg_bi_filtradas}
-            desps_bi_filtradas = [
-                d for d in desp_det_exp if d.get("Situação") != "Cancelada" and d.get("Código Viagem") in cods_bi_ativos
-            ]
+            filtro_financeiro = st.selectbox(
+                "Situação financeira", ["Todas"] + sorted({situacao_financeira(v) for v in todas_vg_exp}),
+                key="bi_financeiro")
+            filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro)
+            vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
+            st.text(filtros.descricao)
+            if not vg_bi_filtradas:
+                st.info("Nenhuma viagem corresponde aos filtros atuais. O PDF mostrará zero viagens.")
 
             rec_global = sum(v["receita_base"] for v in vg_bi_filtradas)
             desp_global = sum(v["total_despesas"] for v in vg_bi_filtradas)
@@ -334,14 +329,13 @@ def render(ctx):
                     )
                     .sort_values("resultado", ascending=False)
                 )
+                # O recorte de um cliente pode misturar fretes individuais e ciclos.
+                # Sem rateio, a margem desse grupo não é comparável à dos individuais.
+                sem_margem = clientes_sem_margem(vg_bi_filtradas)
                 for _, row_c in grp_cli.iterrows():
-                    cliente_legado_ambiguo = any(
-                        v["financeiro_legado_ambiguo"] and v["cliente"] == row_c["cliente"]
-                        for v in vg_bi_filtradas
-                    )
                     mg_c = (
                         (row_c["resultado"] / row_c["receita"]) * 100.0
-                        if row_c["receita"] > 0 and not cliente_legado_ambiguo else None
+                        if row_c["receita"] > 0 and row_c["cliente"] not in sem_margem else None
                     )
                     ranking_cli_lista.append(
                         {
@@ -419,11 +413,11 @@ def render(ctx):
                         for r in ranking_cli_lista
                     ]
                 )
-                st.dataframe(df_tabela_cli, use_container_width=True, hide_index=True)
+                st.dataframe(df_tabela_cli, width="stretch", hide_index=True)
 
             st.markdown('<div class="sec-subtitle">Exportação Executiva Consolidada</div>', unsafe_allow_html=True)
             resumo_pdf_bi = {
-                "filtro_desc": f"Situacao: {bi_status} | Tipo: {bi_tipo} | Cliente: {bi_cliente}",
+                "filtro_desc": filtros.descricao,
                 "qtd_viagens": len(vg_bi_filtradas),
                 "km_total_fmt": km_global_fmt,
                 "receita_fmt": fmt_brl(rec_global),
@@ -437,23 +431,25 @@ def render(ctx):
                 resumo_pdf_bi, ranking_cli_lista, desp_cat_lista
             )
 
-            eb1, eb2, _ = st.columns([1.8, 1.7, 2.0])
+            st.caption("O PDF acompanha os filtros do painel. A planilha contém a base completa, "
+                       "incluindo os demais fretes e os cadastros.")
+            eb1, eb2 = st.columns(2)
             with eb1:
                 st.download_button(
-                    "📄 Baixar Relatório Executivo PDF",
+                    "📄 Baixar PDF com os filtros do painel",
                     data=pdf_bi_bytes,
                     file_name=f"Relatorio_Consolidado_FAEG_{date.today().strftime('%Y%m%d')}.pdf",
                     mime="application/pdf",
-                    use_container_width=True,
+                    width="stretch",
                     key="dl_pdf_consolidado_bi",
                 )
             with eb2:
                 st.download_button(
-                    "📥 Exportar Base Completa (.xlsx)",
+                    "📥 Exportar base completa sem filtros (.xlsx)",
                     data=xlsx_bytes_completo,
                     file_name="Base_Completa_FAEG.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True,
+                    width="stretch",
                     key="dl_xlsx_consolidado_bi",
                 )
 
@@ -511,7 +507,7 @@ def render(ctx):
                     for f in fechamentos_salvos
                 ]),
                 hide_index=True,
-                use_container_width=True,
+                width="stretch",
             )
             opcoes_ciclos = {f["id_ciclo"]: f for f in fechamentos_salvos}
             ciclo_abrir_id = st.selectbox(
@@ -547,7 +543,7 @@ def render(ctx):
                     for f in ciclo_aberto["fretes"]
                 ]),
                 hide_index=True,
-                use_container_width=True,
+                width="stretch",
             )
             if ciclo_aberto["qtd_financeiros_legados_ambiguos"]:
                 st.warning(
@@ -633,7 +629,7 @@ def render(ctx):
                     }
                     for a in alertas_cruzados
                 ]),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
         else:

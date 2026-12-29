@@ -15,7 +15,7 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-A conferência desta revisão utilizou Python 3.12, PostgreSQL 16.2, Streamlit 1.67.0, SQLAlchemy 2.1.9 e psycopg 3.3.9. Usamos o prefixo `postgresql+psycopg://` no exemplo de conexão.
+O ambiente de validação desta revisão usou Python 3.14, PostgreSQL 18, Streamlit 1.67.0, SQLAlchemy 2.1.8 e psycopg 3.3.9. Prepare o banco de desenvolvimento com as 20 tabelas e as [migrações V018 e V019](V018_plano.md) antes de iniciar. A abertura confere metadados. Uma base vazia precisa de estrutura prévia.
 
 A configuração local do banco fica no arquivo `.env`, que não integra o controle de versões. O modelo de configuração está em [`.env.example`](../.env.example).
 
@@ -27,15 +27,19 @@ python -m streamlit run app.py
 
 ```powershell
 python -m pip install -r requirements-dev.txt
+$env:DATABASE_URL = 'sqlite:///:memory:'
 python -m compileall -q app.py faeg_app database views tests
 python -m pytest -q tests
+Remove-Item Env:DATABASE_URL
 ```
 
 A suíte automatizada utiliza cenários isolados, incluindo SQLite em memória. O fluxo de integração contínua é definido em [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 ## Implantação
 
-O Streamlit executa a aplicação, e o PostgreSQL mantém os dados persistentes. A sincronização do esquema ocorre na inicialização e pode incluir criação de tabelas e ajustes de colunas. Mudanças estruturais são acompanhadas de cópia de segurança do banco, verificação dos modelos e execução controlada no ambiente correspondente.
+Use um terminal separado para os testes. Na hospedagem, restrinja o acesso antes de conectar dados operacionais. Prepare uma cópia de segurança, ensaie a restauração e valide as migrações em PostgreSQL isolado. Confira a estrutura no destino antes de atualizar o código. A abertura não executa migrações. Evite rodar a sincronização legada em `database/models.py`, que pode modificar históricos.
+
+Para identificar a compilação, compare o código exibido abaixo de Salvar Viagem com a saída de `python -c "from faeg_app.versao import identificacao; print(identificacao())"` na revisão selecionada. O identificador resume arquivos da aplicação, estilos, logo, configuração de tema e dependências diretas. Não inclui históricos, credenciais, testes, documentação nem o SHA do Git. Para atestar o SHA exato, confira também o registro do provedor.
 
 | Ambiente | Finalidade | Dados |
 | --- | --- | --- |
@@ -59,4 +63,4 @@ A recuperação de código utiliza uma revisão validada do repositório. A recu
 
 ## Atualização das despesas
 
-Na primeira inicialização desta versão, a sincronização do esquema cria a tabela `despesas_edicoes`. O histórico começa com a primeira edição de uma despesa salva. As despesas já cadastradas continuam disponíveis pelos mesmos identificadores.
+A tabela `despesas_edicoes` precisa existir antes da abertura. O histórico começa com a primeira edição de uma despesa salva. As despesas já cadastradas continuam disponíveis pelos mesmos identificadores.

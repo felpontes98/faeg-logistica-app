@@ -46,7 +46,7 @@ O Streamlit processa as interações da interface e acessa o banco por sessões 
 
 `faeg_app/core.py` concentra consultas, callbacks, validações e funções de salvamento compartilhadas pelas etapas. `PageContext` organiza dados de apresentação; os formulários utilizam o estado de sessão do Streamlit.
 
-A rotina `sincronizar_colunas_banco()` é executada na preparação da aplicação e mantém a compatibilidade com as estruturas existentes. O controle do esquema ainda utiliza sincronização na inicialização, sem migrações versionadas.
+A aplicação chama `exigir_esquema_compativel()` antes de carregar os fretes. A conferência de metadados só mantém resultados positivos por até 60 segundos. As [migrações V018 e V019](V018_plano.md) são aplicadas separadamente.
 
 ## Manutenção
 

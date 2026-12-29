@@ -1,0 +1,22 @@
+"""Identificação do código em execução, inclusive em uma implantação sem .git."""
+from functools import lru_cache
+from hashlib import sha256
+from pathlib import Path
+
+
+@lru_cache(maxsize=1)
+def identificacao():
+    raiz = Path(__file__).resolve().parents[1]
+    arquivos = [raiz / nome for nome in ("app.py", "requirements.txt", ".streamlit/config.toml",
+                                         "assets/faeg_styles.html", "assets/logo_faeg.png")]
+    for pasta in ("faeg_app", "views", "database"):
+        arquivos.extend(sorted((raiz / pasta).rglob("*.py"), key=lambda p: p.as_posix()))
+    codigo = sha256()
+    for arquivo in arquivos:
+        codigo.update(arquivo.relative_to(raiz).as_posix().encode("utf-8") + b"\0")
+        if arquivo.is_file():
+            dados = arquivo.read_bytes()
+            if arquivo.suffix != ".png":
+                dados = dados.replace(b"\r\n", b"\n")
+            codigo.update(sha256(dados).digest())
+    return "F03 · 2026.12.29 · " + codigo.hexdigest()[:12]
