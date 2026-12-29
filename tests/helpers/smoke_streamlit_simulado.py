@@ -54,6 +54,11 @@ class FakeSt(types.ModuleType):
   if key=='select_slider':return lambda *a,**kw:kw.get('value','')
   return lambda *a,**kw:None
 fake=FakeSt();sys.modules['streamlit']=fake
+fake.dialog=lambda *a,**kw: (lambda fn:fn)
+from faeg_app.acesso import Google, Configuracao
+Google.consultar=lambda self:(Configuracao('app',{'101':'ana@example.invalid'},frozenset({'ana@example.invalid'})),
+ dict(is_logged_in=True,provider='google',iss='https://accounts.google.com',aud='app',
+      email='ana@example.invalid',sub='101',email_verified=True,exp=int(__import__('time').time())+500))
 falhas = 0
 for name in labels:
  fake.menu=name;fake.session_state.clear();fake.session_state['menu_operacional_radio']=name

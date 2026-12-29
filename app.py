@@ -14,6 +14,11 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
+from faeg_app.acesso import Google, exigir_acesso, lateral
+
+provedor = Google()
+conta, vencimento = exigir_acesso(provedor)
+
 from faeg_app.bootstrap import exigir_esquema_compativel
 from faeg_app.context import PageContext
 from faeg_app.core import carregar_estado_viagem, carregar_listas_base
@@ -58,6 +63,7 @@ ctx = PageContext(
 )
 preparar_vinculos(ctx)
 aba_ativa, ctx.prox_cod_sidebar, ctx.menu_itens = render_sidebar(ctx)
+lateral(provedor, conta, vencimento)
 render_top_context(ctx)
 
 # Roteamento das 11 etapas na ordem do processo operacional.

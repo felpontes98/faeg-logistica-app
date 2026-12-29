@@ -4,7 +4,9 @@ Sistema web de gestão logística da FAEG para planejar viagens, acompanhar fret
 
 [**Acessar o sistema**](https://testefaeg.streamlit.app/) · [Guia de preenchimento](docs/guia_preenchimento_operacional.md) · [Histórico de alterações](CHANGELOG.md)
 
-O acesso ao aplicativo é restrito a pessoas autorizadas. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
+O acesso ao aplicativo é restrito a pessoas autorizadas. Após o controle do Streamlit, use **Entrar com o Google** com a conta liberada pela FAEG. No menu **Etapas**, confira a conta conectada e salve a ficha antes de sair. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
+
+Para executar ou implantar esta versão, [configure a entrada pelo Google](docs/acesso_google.md) no ambiente de destino. Sem essa configuração o acesso às fichas permanece bloqueado.
 
 ## Uso pelo celular
 

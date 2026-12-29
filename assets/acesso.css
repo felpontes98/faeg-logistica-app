@@ -1,0 +1,53 @@
+@font-face{font-family:FAEG;src:url(data:font/woff2;base64,__MONTSERRAT__) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:GSans;src:url(data:font/woff2;base64,__FONTE_G__) format('woff2');font-weight:500;font-display:swap}
+:root{--faeg-ink:#0d293e;--faeg-sub:#465f72;--faeg-line:#dbe4eb;--faeg-ui:FAEG,'Segoe UI',sans-serif}
+[data-testid=stAppViewContainer],[data-testid=stMain],.stApp{background:#f2f6f9;color:var(--faeg-ink);font-family:var(--faeg-ui)}
+[data-testid=stHeader]{background:transparent;height:2.5rem}
+[data-testid=stMainBlockContainer]{padding:42px 32px!important;max-width:100%!important;min-height:100dvh;display:flex;align-items:center;justify-content:center}
+[data-testid=stMainBlockContainer]>div{width:100%}
+[data-testid=stMainBlockContainer]>div>[data-testid=stVerticalBlock]{gap:0}
+.st-key-acesso_faeg{isolation:isolate;position:relative;align-self:center;margin:auto;width:min(100%,1020px)!important;max-width:1020px!important;min-height:562px;display:flex;flex-flow:column;justify-content:center;align-items:flex-start;gap:0!important;overflow:hidden;background:white;border-radius:23px;box-shadow:0 22px 68px -25px #162e4647,0 0 0 1px #d8e2e988}
+.st-key-acesso_faeg::before{z-index:-1;content:'';position:absolute;inset:0 51% 0 0;background:#0c263c url(data:image/svg+xml;base64,__CENA__) center bottom/100% auto no-repeat}
+.st-key-acesso_faeg>[data-testid=stElementContainer]{position:absolute;inset:0 auto auto 0;width:49%!important;padding:51px 0 0 5%;pointer-events:none}
+.marca-faeg{width:143px;aspect-ratio:2.5;background:url(data:image/png;base64,__MARCA__) left center/contain no-repeat}
+.titulo-faeg{font:620 26px/1.25 var(--faeg-ui);letter-spacing:-.8px;color:#fff;margin-top:32px}
+.st-key-entrada_faeg{width:51%!important;min-width:0;align-self:flex-end!important;margin-left:auto;box-sizing:border-box;padding:56px 7%;gap:0!important}
+.st-key-entrada_faeg :is(button,p,summary,label){font-family:var(--faeg-ui)}
+.selo-teste{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:580;color:#2a6658;margin:0 0 24px}
+.selo-teste::before{content:'';display:block;width:7px;height:7px;border-radius:50%;background:#359476;box-shadow:0 0 0 4px #e8f5f1;margin-left:4px}
+.texto-faeg h1{font:700 27px/1.24 var(--faeg-ui);letter-spacing:-.9px;color:var(--faeg-ink);padding:0;margin:0 0 10px}
+.texto-faeg p{font:480 14px/1.55 var(--faeg-ui);color:var(--faeg-sub);margin:0 0 28px}
+.st-key-entrada_faeg [data-testid=stButton] button{background:#fff;border:1px solid #747775;color:#1f1f1f;border-radius:9px;min-height:48px;width:100%;padding:10px 12px;transition:background-color .16s}
+.st-key-entrada_faeg [data-testid=stButton] button:hover{background:#f3f7fb;border-color:#3b5267}
+.st-key-entrada_faeg [data-testid=stButton] button:active{background:#e9eef4}
+.st-key-entrada_faeg [data-testid=stButton] button p{margin:0;font-size:14px;font-weight:600}
+.st-key-acesso_google button p{display:flex;align-items:center;justify-content:center;gap:10px;font-family:GSans,'Google Sans',Arial,sans-serif!important;font-weight:500!important;font-size:15px!important;color:#1f1f1f}
+.st-key-acesso_google button p:before{content:'';display:inline-block;background:url(data:image/png;base64,__ICONE_G__) no-repeat center center/contain;width:20px;height:20px}
+.st-key-entrada_faeg [data-testid=stExpander]{margin-top:16px}
+.st-key-entrada_faeg details{border:0!important;background:transparent}
+.st-key-entrada_faeg summary{padding:6px 0;min-height:36px;justify-content:center;gap:6px;color:#3b5670}
+.st-key-entrada_faeg summary p{font-weight:600;font-size:12.5px}
+.st-key-entrada_faeg details [data-testid=stExpanderDetails]{font-size:12px;padding:10px 13px;background:#f3f7fa;border-radius:10px}
+.st-key-entrada_faeg details [data-testid=stExpanderDetails] p{font-size:12px;color:#395469}
+.st-key-entrada_faeg :is(button,summary):focus-visible{outline:3px solid #1d719e;outline-offset:3px}
+.restrito-faeg::before{content:'';width:16px;height:16px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23536c80' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM8 12l3 3 5-6'/%3E%3C/svg%3E")}
+.restrito-faeg{display:flex;align-items:center;gap:7px;justify-content:center;padding:22px 0 0;margin-top:30px;border-top:1px solid var(--faeg-line);color:#536c80;font-size:12px;font-weight:500}
+[data-testid=stDialog] h2{font-size:19px;letter-spacing:-.4px}
+[data-testid=stDialog] :is(p,h2,button){font-family:var(--faeg-ui)}
+[data-testid=stDialog] [data-testid=stButton] button{min-height:46px}
+@media(min-width:781px) and (max-width:1000px){.st-key-entrada_faeg{padding-inline:5%}.titulo-faeg{font-size:23px}.st-key-acesso_faeg{min-height:510px}}
+@media(max-width:780px){
+ [data-testid=stMainBlockContainer]{padding:28px 18px!important}
+ .st-key-acesso_faeg{max-width:450px!important;min-height:0}
+ .st-key-acesso_faeg::before{content:none}
+ .st-key-acesso_faeg>[data-testid=stElementContainer]{width:100%!important;position:relative;padding:0!important;min-height:0}
+ .st-key-acesso_faeg>[data-testid=stElementContainer] [data-testid=stHtml]{width:100%;height:clamp(181px,59vw,260px);background:radial-gradient(ellipse 70% 52% at 9% 5%,#0c263c 12%,#0c263cea 41%,#0c263c00 90%),#0c263c url(data:image/svg+xml;base64,__CENA__) center 70%/100% auto no-repeat}
+ .marca-faeg{position:absolute;left:6%;top:8%;width:102px}
+ .titulo-faeg{display:none}
+ .st-key-entrada_faeg{width:100%!important;padding:30px 7.5% 26px}
+ .texto-faeg h1{font-size:23px}.texto-faeg p{font-size:13.5px;margin-bottom:22px}
+ .selo-teste{margin-bottom:18px}.restrito-faeg{margin-top:16px;padding-top:19px;font-size:11.5px}
+}
+@media(max-width:440px){[data-testid=stMainBlockContainer]{padding-inline:12px!important}.st-key-acesso_faeg{border-radius:18px}.st-key-entrada_faeg{padding-inline:6.8%}}
+@media(max-width:350px){.marca-faeg{width:82px}.restrito-faeg{font-size:10.5px}.texto-faeg h1{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.st-key-entrada_faeg button{transition:none!important}}

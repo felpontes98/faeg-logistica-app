@@ -5,6 +5,7 @@
 - Python 3.11 ou superior.
 - PostgreSQL com conexão definida em `DATABASE_URL`.
 - Dependências de [`requirements.txt`](../requirements.txt).
+- [Cliente Google e lista privada de contas](acesso_google.md) para cada ambiente. Configure o acesso antes de enviar a revisão à implantação automática.
 
 ## Execução local (PowerShell)
 

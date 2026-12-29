@@ -2,6 +2,12 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.3.0 — Acesso individual com Google
+
+- Entrada com Google para contas autorizadas, além da restrição de acesso do Streamlit. O aplicativo verifica a identidade antes de carregar as fichas.
+- Tela de login para computador e celular, ajuda de acesso, conta conectada no menu e confirmação de saída. Ao usar a ficha nos dez minutos finais da sessão, o sistema avisa que é hora de salvar.
+- Exige [configuração privada do provedor](docs/acesso_google.md) antes da implantação. Sem migração do banco ou novo APK.
+
 ## v1.2.0 — Acesso pelo celular e aplicativo Android
 
 - Adaptação das 11 etapas ao toque, com menu retrátil, indicação de progresso, campos e botões maiores e teclados sugeridos conforme o campo. A apresentação do desktop foi preservada.

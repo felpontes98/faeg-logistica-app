@@ -103,7 +103,7 @@ A fonte principal de KM físico da operação são as **saídas cadastradas na E
 - **RI-03:** conservar compatibilidade com tabelas/colunas já publicadas; novas estruturas devem ser ensaiadas em cópia do PostgreSQL antes da produção.
 - **RI-04:** validar a identidade do veículo em cada abastecimento; não misturar leituras de veículos distintos nem intervalos de ARLA com Diesel.
 - **RI-05:** não usar `0` como leitura medida quando o campo foi deixado em branco; manter ausência de medição distinta de zero real.
-- **RI-06:** o MVP não implementa autenticação individual; os dados operacionais ficam em ambiente de acesso restrito e as demonstrações utilizam dados fictícios ou anonimizados.
+- **RI-06** — Exigir o acesso privado do Streamlit e a identidade Google autorizada pela FAEG antes de abrir as fichas. Nas demonstrações, usar dados fictícios ou anonimizados em ambiente separado.
 
 ## Validação dos requisitos
 
@@ -111,4 +111,4 @@ Os cenários de teste ficam centralizados no [plano de testes](plano_testes.md) 
 
 ## Funcionalidades previstas para evolução
 
-A evolução contempla autenticação e permissões individuais, conciliação bancária, importação em lote autorizada e migrações versionadas. O MVP oferece consolidação gerencial por ciclo, sem rateio automático de custos compartilhados.
+A evolução contempla permissões por função, conciliação bancária, importação em lote autorizada e migrações versionadas. O sistema oferece consolidação gerencial por ciclo, sem rateio automático de custos compartilhados.

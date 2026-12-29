@@ -10,7 +10,7 @@ O Sistema Web FAEG armazena dados operacionais, comerciais e cadastrais. O contr
 | Segredos | Variáveis de ambiente e configuração privada do Streamlit, fora do versionamento |
 | Persistência | PostgreSQL, com validações de integridade e relacionamentos definidos no ORM |
 | Histórico financeiro | Registros de recebimentos, cancelamentos e atribuições de despesas, conforme as regras de negócio |
-| Autenticação de usuários | Não implementada nesta versão do MVP |
+| Autenticação de usuários | Google via OpenID Connect e lista de contas mantida nos segredos do servidor |
 
 ## Ambientes e publicação
 
@@ -24,4 +24,4 @@ Ocorrências de segurança são comunicadas privadamente aos responsáveis pelo 
 
 ## Evolução
 
-Autenticação individual, perfis de acesso e migrações versionadas integram a evolução da plataforma. Os procedimentos de instalação e publicação estão documentados no [guia de execução](docs/guia_execucao.md).
+Os usuários autorizados têm as mesmas funções operacionais. Permissões por cargo e auditoria de alterações por conta seguem pendentes. Consulte a [configuração de acesso](docs/acesso_google.md) e o [guia de execução](docs/guia_execucao.md).
