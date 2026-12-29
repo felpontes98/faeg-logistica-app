@@ -1,5 +1,6 @@
 """Etapa 3 — Dados do cliente contratante do Sistema Web FAEG."""
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from faeg_app.core import (
     formatar_rotulo_cliente,
@@ -43,7 +44,7 @@ def render(ctx):
 
     # Mesmo desenho das Etapas 5 e 6: cada dado cadastral em seu campo.
     ce1, ce2, ce3, ce4 = st.columns([0.9, 2.3, 1.3, 0.55])
-    ce1.text_input("CEP", value=(cli_obj.get("cep") or "") if cli_obj else "", disabled=True, key=f"p_cli_cep_{cli_sel}")
+    ce1.text_input("CEP", value=fmt.cep(cli_obj.get("cep") or "") if cli_obj else "", disabled=True, key=f"p_cli_cep_{cli_sel}")
     ce2.text_input(
         "ENDEREÇO COMPLETO",
         value=(cli_obj.get("endereco_completo") or "") if cli_obj else "",
@@ -56,7 +57,7 @@ def render(ctx):
         disabled=True,
         key=f"p_cli_cid_{cli_sel}",
     )
-    ce4.text_input("UF", value=(cli_obj.get("uf") or "") if cli_obj else "", disabled=True, key=f"p_cli_uf_{cli_sel}")
+    ce4.text_input("UF", value=(cli_obj.get("uf") or "").upper() if cli_obj else "", disabled=True, key=f"p_cli_uf_{cli_sel}")
 
     cc1, cc2, cc3 = st.columns([1.2, 1.0, 1.6])
     cc1.text_input(
@@ -67,7 +68,7 @@ def render(ctx):
     )
     cc2.text_input(
         "TELEFONE / CONTATO",
-        value=(cli_obj.get("telefone_comercial") or "") if cli_obj else "",
+        value=fmt.telefone(cli_obj.get("telefone_comercial")) if cli_obj else "",
         disabled=True,
         key=f"prev_cli_tel_{cli_sel}",
     )

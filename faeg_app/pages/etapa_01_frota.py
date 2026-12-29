@@ -1,5 +1,6 @@
 """Etapa 1 — Cadastro da frota e identificação da operação do Sistema Web FAEG."""
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from faeg_app import coleta
 from database.importador_planilha import preparar_previa_importacao_faeg
@@ -179,7 +180,7 @@ def render(ctx):
     st.markdown('<div class="sec-subtitle">Dados do Veículo</div>', unsafe_allow_html=True)
     vei_ops = {0: "Selecione o veículo..."}
     for v in veiculos_db:
-        vei_ops[v["id_veiculo"]] = f"{v['descricao_marca']} ({v['placa']})"
+        vei_ops[v["id_veiculo"]] = f"{v['descricao_marca']} ({fmt.placa(v['placa'])})"
 
     vei_atual = get_campo("vei_id", 0)
     idx_vei = list(vei_ops.keys()).index(vei_atual) if vei_atual in vei_ops else 0
@@ -199,7 +200,7 @@ def render(ctx):
     with v2:
         st.text_input(
             "PLACA (AUTOMÁTICO)",
-            value=vei_obj["placa"] if vei_obj else "",
+            value=fmt.placa(vei_obj["placa"]) if vei_obj else "",
             disabled=True,
             key=f"prev_placa_{vei_sel}",
         )

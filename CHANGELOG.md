@@ -2,6 +2,13 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.1.0 — Formatação automática nos cadastros e fretes
+
+- Ao sair do campo, telefone com DDD, CPF, CNPJ numérico ou alfanumérico, CEP, UF e placas recebem o formato brasileiro. Contatos com nomes ou ramais e documentos incompletos permanecem editáveis.
+- Datas e horários aceitam colagem compacta. Valores em reais, percentuais, volumes, peso, consumo e distâncias recebem a apresentação brasileira ao sair do campo. A edição continua numérica.
+- Na colagem de números, prefira `1250` ou `1.250,00`. Para peso e preço por litro, use `1,250` para indicar uma fração. Uma entrada ambígua como `1.250` preserva o valor anterior e exibe um aviso.
+- Apresentação padronizada em indicadores, tabelas e relatórios. A planilha continua com valores numéricos. A formatação não valida documentos nem salva fichas. Sem migração ou conversão em massa.
+
 ## 2026-12-29 — Tipografia e acabamento da interface
 
 - Montserrat incorporada ao aplicativo. Rótulos, valores, títulos e textos de apoio mais compactos nas 11 etapas.

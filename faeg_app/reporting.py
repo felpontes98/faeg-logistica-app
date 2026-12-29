@@ -8,6 +8,7 @@ from textwrap import wrap
 from datetime import date
 
 import pandas as pd
+from faeg_app import formatacao as fmt
 
 from database.connection import SessionLocal
 from database.despesas import COLUNAS_EDICAO, consultar_edicoes
@@ -591,7 +592,7 @@ def gerar_pdf_relatorio(dados_resumo, despesas_lista):
             text(46, y + 10 * i, linha, size=8)
         for i, linha in enumerate(descricao):
             text(175, y + 10 * i, linha, size=8)
-        text(370, y, f"{d['qtd']:.2f}".replace(".", ","), size=8)
+        text(370, y, fmt.numero(d["qtd"]), size=8)
         text(420, y, d["unit_fmt"], size=8)
         text(488, y, d["total_fmt"], size=8, bold=True)
         y += altura

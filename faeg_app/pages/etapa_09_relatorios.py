@@ -1,8 +1,10 @@
 """Etapa 9 — Indicadores, relatórios e exportações do Sistema Web FAEG."""
 import pandas as pd
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from database.connection import SessionLocal
+from database.conferencia_duplicidades import COMBUSTIVEIS
 from database.fechamento_ciclos import consolidar_ciclos, reconciliar_resultado_gerencial
 from database.saidas_operacionais import consultar_todas_saidas, resumo_saidas
 from datetime import date
@@ -123,7 +125,7 @@ def render(ctx):
                 ("Custos Totais", fmt_brl(custos_r)),
                 ("Saldo antes dos custos comuns" if frete_ativo_em_ciclo else "Resultado Operacional Parcial", fmt_brl(resultado_r), "destaque"),
                 ("Custo por KM", fmt_brl(custo_km_r) if custo_km_r is not None else "Não informado"),
-                ("Margem Operacional", f"{margem_r:.1f}%" if margem_r is not None else "Não calculável"),
+                ("Margem Operacional", f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável"),
             ],
             colunas=5,
         )
@@ -144,18 +146,18 @@ def render(ctx):
             "cliente": cli_nome_ctx,
             "ciclo": get_campo("ciclo_nome") or "Individual",
             "motorista": mot_nome_ctx,
-            "veiculo": f"{vei_obj_r['descricao_marca']} ({vei_obj_r['placa']})" if vei_obj_r else "-",
+            "veiculo": f"{vei_obj_r['descricao_marca']} ({fmt.placa(vei_obj_r['placa'])})" if vei_obj_r else "-",
             "origem": get_campo("rota_origem") or "-",
             "destino": get_campo("rota_destino") or "-",
             "tipo_viagem": get_campo("tipo_viagem", "Individual"),
             "frete_info": f"{get_campo('tipo_frete', 'Dedicado')} / {get_campo('forma_contrat', '-')}",
             "status": f"{status_ctx} / {atual.get('financeiro') or 'Sem recebimento'}",
-            "km_real_fmt": f"{km_r} km" if km_r is not None else "Não informado",
+            "km_real_fmt": f"{fmt.numero(km_r, 0)} km" if km_r is not None else "Não informado",
             "receita_fmt": fmt_brl(receita_r),
             "despesa_fmt": fmt_brl(custos_r),
             "resultado_fmt": fmt_brl(resultado_r),
             "custo_km_fmt": fmt_brl(custo_km_r) if custo_km_r is not None else "Não informado",
-            "margem_fmt": f"{margem_r:.1f}%" if margem_r is not None else "Não calculável",
+            "margem_fmt": f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável",
             "parcelas_previstas_fmt": fmt_brl(v_rec_r),
             "recebido_real_fmt": fmt_brl(receb_real_r),
             "saldo_receber_fmt": fmt_brl(saldo_real_r),
@@ -165,7 +167,8 @@ def render(ctx):
                 "tipo": d["tipo_despesa"],
                 "desc": d.get("descricao_detalhe") or "-",
                 "qtd": to_float(d["quantidade"]),
-                "unit_fmt": fmt_brl(d["valor_unitario"]),
+                "unit_fmt": ("R$ " + fmt.numero(to_float(d["valor_unitario"]), 4)
+                             if d["tipo_despesa"] in COMBUSTIVEIS else fmt_brl(d["valor_unitario"])),
                 "total_fmt": fmt_brl(d["valor_total"]),
             }
             for d in desps_r
@@ -276,7 +279,7 @@ def render(ctx):
             custo_km_global = ((desp_global / km_global)
                                 if km_global > 0 and km_completo and not mistura_ciclos_bi else None)
             km_global_fmt = (
-                f"{km_global:,} km".replace(",", ".") + (" (parcial)" if not km_completo else "")
+                f"{fmt.numero(km_global, 0)} km" + (" (parcial)" if not km_completo else "")
                 if quantos_com_odometro else "Não informado"
             )
 
@@ -292,7 +295,7 @@ def render(ctx):
             exibir_indicadores(
                 [
                     ("Resultado Operacional Parcial", fmt_brl(res_global), "destaque"),
-                    ("Margem Operacional", f"{margem_global:.1f}%" if margem_global is not None else "Não calculável"),
+                    ("Margem Operacional", f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável"),
                     ("KM Registrado / Custo Médio KM", f"{km_global_fmt} / {fmt_brl(custo_km_global) if custo_km_global is not None else 'Não informado'}"),
                 ],
                 colunas=3,
@@ -350,7 +353,7 @@ def render(ctx):
                             "recebido_fmt": fmt_brl(row_c["recebido"]),
                             "despesa_fmt": fmt_brl(row_c["despesas"]),
                             "resultado_fmt": fmt_brl(row_c["resultado"]),
-                            "margem_fmt": f"{mg_c:.1f}%" if mg_c is not None else "Não calculável",
+                            "margem_fmt": f"{fmt.numero(mg_c, 1)}%" if mg_c is not None else "Não calculável",
                         }
                     )
 
@@ -372,7 +375,7 @@ def render(ctx):
                             "categoria": row_d["Tipo Despesa"],
                             "total": val_cat,
                             "total_fmt": fmt_brl(val_cat),
-                            "pct_fmt": f"{pct_cat:.1f}%",
+                            "pct_fmt": f"{fmt.numero(pct_cat, 1)}%",
                         }
                     )
 
@@ -425,7 +428,7 @@ def render(ctx):
                 "resultado_fmt": fmt_brl(res_global),
                 "recebido_fmt": fmt_brl(recebimentos_global),
                 "saldo_fmt": fmt_brl(saldo_global) if saldo_global_confiavel else "Conferir legado",
-                "margem_fmt": f"{margem_global:.1f}%" if margem_global is not None else "Não calculável",
+                "margem_fmt": f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável",
             }
             pdf_bi_bytes = gerar_pdf_relatorio_consolidado(
                 resumo_pdf_bi, ranking_cli_lista, desp_cat_lista
@@ -483,7 +486,7 @@ def render(ctx):
                 colunas=3,
             )
             st.dataframe(
-                pd.DataFrame([
+                fmt.tabela([
                     {
                         "Ciclo": f["ciclo"],
                         "Fretes": f["qtd_fretes"],
@@ -520,8 +523,8 @@ def render(ctx):
             if ciclo_abrir_id in resumos_por_ciclo:
                 rz = resumos_por_ciclo[ciclo_abrir_id]
                 st.info(f"KM operacional por {rz['qtd_saidas']} saída(s) e {rz['qtd_trechos']} trecho(s): "
-                        f"{rz['km_planejado']:.2f} km planejados; "
-                        + (f"{rz['km_real']:.0f} km realizados." if rz['km_real'] is not None
+                        f"{fmt.numero(rz['km_planejado'], 2)} km planejados; "
+                        + (f"{fmt.numero(rz['km_real'], 0)} km realizados." if rz['km_real'] is not None
                            else "KM real pendente de odômetros completos."))
             st.caption(
                 f"Ciclo {ciclo_aberto['ciclo']}: despesas dos fretes "
@@ -530,7 +533,7 @@ def render(ctx):
                 f"= {fmt_brl(ciclo_aberto['despesas_total'])}."
             )
             st.dataframe(
-                pd.DataFrame([
+                fmt.tabela([
                     {
                         "ID Frete": f["id_frete"],
                         "Código Viagem": f["codigo_viagem"],
@@ -577,7 +580,7 @@ def render(ctx):
         exibir_indicadores(
             [
                 ("RESULTADO OPERACIONAL PARCIAL", fmt_brl(geral["resultado_operacional_parcial"]), "destaque"),
-                ("MARGEM OPERACIONAL", f"{geral['margem_operacional_pct']:.1f}%" if geral["margem_operacional_pct"] is not None else "Não calculável"),
+                ("MARGEM OPERACIONAL", f"{fmt.numero(geral['margem_operacional_pct'], 1)}%" if geral["margem_operacional_pct"] is not None else "Não calculável"),
                 ("RECEBIDO DE FATO", fmt_brl(geral["total_recebido"])),
                 ("SALDO A RECEBER", fmt_brl(geral["saldo_a_receber"]) if geral["saldo_a_receber"] is not None else "Conferir financeiro legado"),
             ],
@@ -622,7 +625,7 @@ def render(ctx):
                 "Confira comprovantes antes de corrigir: duas despesas podem ser legítimas."
             )
             st.dataframe(
-                pd.DataFrame([
+                fmt.tabela([
                     {
                         **a,
                         "Data": a["Data"].strftime("%d/%m/%Y") if a["Data"] else None,

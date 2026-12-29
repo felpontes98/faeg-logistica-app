@@ -370,6 +370,27 @@
         font-variant-numeric: tabular-nums;
     }
     .stApp :is(input, textarea)::placeholder { color: #617587; opacity: 1; font-weight: 450; }
+    .stApp [data-faeg-valor] { position: relative; }
+    .stApp [data-faeg-valor]:not(:focus-within) input[type="number"] {
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+    }
+    .stApp [data-faeg-valor]:not(:focus-within)::before {
+        content: attr(data-faeg-valor);
+        position: absolute;
+        inset-inline: .7rem 4.7rem;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        font-size: .825rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+    }
+    .faeg-aviso-colagem { display: block; color: #91360e; padding-top: .25rem; }
     .stApp :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"],
         [data-testid="stDateInputField"], [data-testid="stTimeInputField"], [data-testid="stTextAreaRootElement"],
         [data-testid="stSelectbox"] > div > div:has(> [role="combobox"]), [data-baseweb="select"] > div) {

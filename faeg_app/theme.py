@@ -15,5 +15,12 @@ def estilos():
     return css.replace("__MONTSERRAT_LATIN__", dados)
 
 
+@lru_cache(maxsize=1)
+def formatacao():
+    return (Path(__file__).resolve().parents[1] / "assets/formatacao.js").read_text(encoding="utf-8")
+
+
 def aplicar_tema():
     st.markdown(estilos(), unsafe_allow_html=True)
+    # Somente o arquivo estático da aplicação. Nunca interpolar dados do usuário.
+    st.html(f"<script>{formatacao()}</script>", unsafe_allow_javascript=True)

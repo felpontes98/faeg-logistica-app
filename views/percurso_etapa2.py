@@ -6,8 +6,8 @@ quantos serviços comerciais compartilhem o veículo e o percurso.
 from datetime import date
 from uuid import uuid4
 
-import pandas as pd
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from faeg_app.erros import informar_falha
 
@@ -106,7 +106,7 @@ def _exibir_resumo(saidas, *, rascunho=False):
             "Odômetro final": fim or "—",
             "KM real": (fim - inicio) if inicio and fim else "Em andamento",
         })
-    st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
+    st.dataframe(fmt.tabela(linhas), hide_index=True, width="stretch")
     st.caption("Todas as saídas pertencem à mesma operação; não é necessário cadastrá-las novamente nos outros fretes do ciclo.")
 
 
@@ -141,8 +141,8 @@ def render_percurso(ctx):
         with SessionLocal() as db:
             resumo = resumo_saidas(consultar_saidas(db, cid))
         col_a, col_b = st.columns(2)
-        col_a.metric("KM planejado da operação", f'{resumo["km_planejado"]:,.2f} km')
-        col_b.metric("KM real", f'{resumo["km_real"]:,.0f} km' if resumo["km_real"] is not None else "Em andamento")
+        col_a.metric("KM planejado da operação", f'{fmt.numero(resumo["km_planejado"], 2)} km')
+        col_b.metric("KM real", f'{fmt.numero(resumo["km_real"], 0)} km' if resumo["km_real"] is not None else "Em andamento")
         for aviso in resumo["avisos"]:
             if "sobrepostos" in aviso or "inconsistentes" in aviso:
                 st.warning(aviso)
@@ -187,7 +187,7 @@ def render_percurso(ctx):
             vid = a.selectbox("VEÍCULO *", veic_ids,
                 index=veic_ids.index(veic_default) if veic_default in veic_ids else None,
                 placeholder="Selecione a placa da saída",
-                format_func=lambda v: next((f'{x["placa"]} — {x["descricao_marca"]}' for x in ctx.veiculos_db if x["id_veiculo"] == v), str(v)))
+                format_func=lambda v: next((f'{fmt.placa(x["placa"])} — {x["descricao_marca"]}' for x in ctx.veiculos_db if x["id_veiculo"] == v), str(v)))
             mid = b.selectbox("MOTORISTA", mot_ids, index=mot_ids.index(mot_default),
                 format_func=lambda m: next((x["nome_completo"] for x in ctx.motoristas_db if x["id_motorista"] == m), "Não informado") if m else "Não informado")
             d1,d2 = st.columns(2)
@@ -206,7 +206,7 @@ def render_percurso(ctx):
                 planejado = _as_float(entry.get("km_planejado_manual"))
                 st.caption("Os trechos detalhados desta saída histórica continuarão sendo a referência do fechamento.")
             else:
-                st.caption(f"KM TOTAL PLANEJADO DESTA SAÍDA: **{planejado:,.2f} km**")
+                st.caption(f"KM TOTAL PLANEJADO DESTA SAÍDA: **{fmt.numero(planejado, 2)} km**")
             o1,o2 = st.columns(2)
             odo_ini = o1.number_input("ODÔMETRO NA SAÍDA DA BASE", min_value=0, step=1,
                                       value=int(entry.get("odometro_inicial") or 0) if entry else 0)

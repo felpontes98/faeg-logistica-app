@@ -8,6 +8,7 @@ import re
 from datetime import date
 
 import streamlit as st
+from faeg_app import formatacao as fmt
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 
@@ -155,7 +156,7 @@ def to_int(val, default=0):
 
 def fmt_brl(val):
     v = to_float(val, 0.0)
-    return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return "R$ " + fmt.numero(v)
 
 
 def situacao_financeira_por_recebimentos(valor_negociado, total_recebido):
@@ -172,7 +173,7 @@ def situacao_financeira_por_recebimentos(valor_negociado, total_recebido):
 
 
 def fmt_km(val):
-    return f"{to_float(val):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " km"
+    return fmt.numero(to_float(val)) + " km"
 
 
 def exibir_indicadores(indicadores, colunas=3):
@@ -773,7 +774,7 @@ def carregar_todas_viagens_consulta():
                     "cliente": cli.razao_social if cli else "-",
                     "cliente_fantasia": (cli.nome_fantasia or "") if cli else "",
                     "motorista": mot.nome_completo if mot else "-",
-                    "veiculo": f"{vei.descricao_marca} ({vei.placa})" if vei else "-",
+                    "veiculo": f"{vei.descricao_marca} ({fmt.placa(vei.placa)})" if vei else "-",
                     "rota_origem": origem_str,
                     "rota_destino": destino_str,
                     "rota": rota_exib or "-",

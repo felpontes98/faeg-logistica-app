@@ -1,8 +1,8 @@
 """Etapa 8 — Conferência e fechamento da operação do Sistema Web FAEG."""
-import pandas as pd
 from html import escape
 
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from database.connection import SessionLocal
 from faeg_app.recebimentos import centavos, excede
@@ -54,7 +54,7 @@ def render(ctx):
                     from database.saidas_operacionais import estimativas_por_veiculo
                     estimativas, avisos = estimativas_por_veiculo(db, resumo_saidas_atual)
                     for estimativa in estimativas:
-                        st.caption(f"Diesel estimado · veículo {estimativa['id_veiculo']} · {estimativa['litros_estimados']:.2f} L · {fmt_brl(estimativa['custo_estimado'])}")
+                        st.caption(f"Diesel estimado · veículo {estimativa['id_veiculo']} · {fmt.numero(estimativa['litros_estimados'], 2)} L · {fmt_brl(estimativa['custo_estimado'])}")
                     for aviso in avisos:
                         st.caption(aviso)
     if not viagem_sel_id:
@@ -350,7 +350,7 @@ def render(ctx):
                 st.caption("Adiantamento e saldo previstos não comprovam recebimento. O ciclo soma apenas pagamentos realmente registrados na Etapa 4 de cada frete.")
 
                 st.dataframe(
-                    pd.DataFrame([
+                    fmt.tabela([
                         {
                             "ID Frete": i["id_frete"],
                             "Código Viagem": i["codigo_viagem"],
@@ -384,7 +384,7 @@ def render(ctx):
                 exibir_indicadores(
                     [
                         ("KM ENTRE ABASTECIMENTOS", fmt_km(ultima_medicao["km_intervalo"])),
-                        ("MÉDIA INDICATIVA DE DIESEL", f"{ultima_medicao['km_por_litro']:.2f} km/L"),
+                        ("MÉDIA INDICATIVA DE DIESEL", f"{fmt.numero(ultima_medicao['km_por_litro'], 2)} km/L"),
                         ("CUSTO INDICATIVO DE DIESEL/KM", fmt_brl(ultima_medicao["custo_por_km"])),
                     ],
                     colunas=3,

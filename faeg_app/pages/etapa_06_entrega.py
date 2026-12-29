@@ -2,6 +2,7 @@
 from html import escape
 
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from faeg_app.agenda_ui import painel_horarios
 from faeg_app.rotas_ui import painel_rota, previa_local
@@ -52,7 +53,7 @@ def render(ctx):
         st.markdown(
             f"""
                 <div class="cliente-coleta-banner">
-                    <strong>Portaria / Contato:</strong> {escape(str(ent_obj.get('contato_portaria') or '-'))}
+                    <strong>Portaria / Contato:</strong> {escape(fmt.telefone(ent_obj.get('contato_portaria') or '-'))}
                     &nbsp;|&nbsp; <strong>Restrição de Horário:</strong> {escape(str(ent_obj.get('restricao_horario') or 'Não há restrição'))}
                 </div>
                 """,

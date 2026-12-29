@@ -1,5 +1,6 @@
 """Parâmetros de consumo pertencem ao cadastro do veículo (Etapa 11)."""
 import streamlit as st
+from faeg_app import formatacao as fmt
 from database.connection import SessionLocal
 from database.models import ParametroConsumoVeiculo
 
@@ -13,7 +14,7 @@ def render_parametros_consumo(veiculos):
             return
         ids = [v["id_veiculo"] for v in veiculos]
         selecionado = st.selectbox("VEÍCULO", ids,
-            format_func=lambda vid: next((f'{v["descricao_marca"]} — {v["placa"]}'
+            format_func=lambda vid: next((f'{v["descricao_marca"]} — {fmt.placa(v["placa"])}'
                                         for v in veiculos if v["id_veiculo"] == vid), str(vid)),
             key="consumo_veiculo_cadastro")
         with SessionLocal() as db:

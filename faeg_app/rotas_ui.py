@@ -1,5 +1,6 @@
 """Edição e revisão de rotas. Os eventos são conferidos antes do cabeçalho."""
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from faeg_app import rotas
 
@@ -60,7 +61,12 @@ def previa_local(prefixo, ident, local):
               ("CIDADE", "cidade", "cid"), ("UF", "uf", "uf"))
     for coluna, (titulo, atributo, sufixo) in zip(st.columns([0.9, 2.3, 1.3, 0.55]), campos):
         chave = f"p_{prefixo}_{sufixo}_{ident}"
-        st.session_state[chave] = (local or {}).get(atributo) or ""
+        valor = (local or {}).get(atributo) or ""
+        if atributo == "cep":
+            valor = fmt.cep(valor)
+        elif atributo == "uf":
+            valor = valor.upper()
+        st.session_state[chave] = valor
         coluna.text_input(titulo, disabled=True, key=chave)
 
 

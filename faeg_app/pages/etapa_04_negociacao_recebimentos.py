@@ -1,7 +1,7 @@
 """Etapa 4 — Negociação, parcelas e recebimentos do frete do Sistema Web FAEG."""
-import pandas as pd
 import streamlit as st
 
+from faeg_app import formatacao as fmt
 from database.connection import SessionLocal
 from database.models import RecebimentoFrete
 from faeg_app.recebimentos import (
@@ -258,7 +258,7 @@ def render(ctx):
 
         if recebimentos_frete:
             st.dataframe(
-                pd.DataFrame([
+                fmt.tabela([
                     {
                         "ID": r["id_recebimento"],
                         "Data": r["data_recebimento"].strftime("%d/%m/%Y"),

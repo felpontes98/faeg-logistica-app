@@ -2,6 +2,7 @@
 from html import escape
 
 import streamlit as st
+from faeg_app import formatacao as fmt
 
 from database.connection import SessionLocal
 from database.models import Cliente, Fornecedor, Local, Motorista, Veiculo
@@ -96,13 +97,13 @@ def render(ctx, *, consultar_cep=None):
                     "CPF *",
                     key=f"{prefixo_mot}_cpf",
                     placeholder="000.000.000-00",
-                    value=mot_edit_obj["cpf"] if mot_edit_obj else "",
+                    value=fmt.documento(mot_edit_obj.get("cpf"), "cpf") if mot_edit_obj else "",
                 )
                 m_tel = mc3.text_input(
                     "Telefone / WhatsApp",
                     key=f"{prefixo_mot}_telefone",
                     placeholder="(11) 99999-9999",
-                    value=(mot_edit_obj.get("telefone_contato") or "") if mot_edit_obj else "",
+                    value=fmt.telefone(mot_edit_obj.get("telefone_contato")) if mot_edit_obj else "",
                 )
 
                 mc4, mc5, mc6, mc7 = st.columns([1.4, 0.9, 1.2, 1.7])
@@ -148,8 +149,8 @@ def render(ctx, *, consultar_cep=None):
                                     if obj_m is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_m.nome_completo = m_nome.strip()
-                                    obj_m.cpf = m_cpf.strip()
-                                    obj_m.telefone_contato = m_tel.strip()
+                                    obj_m.cpf = fmt.para_gravar(m_cpf, obj_m.cpf, fmt.documento, "cpf")
+                                    obj_m.telefone_contato = fmt.para_gravar(m_tel, obj_m.telefone_contato, fmt.telefone)
                                     obj_m.cnh_numero = m_cnh.strip()
                                     obj_m.cnh_categoria = m_cat
                                     obj_m.cnh_validade = m_val_cnh
@@ -158,8 +159,8 @@ def render(ctx, *, consultar_cep=None):
                                     db.add(
                                         Motorista(
                                             nome_completo=m_nome.strip(),
-                                            cpf=m_cpf.strip(),
-                                            telefone_contato=m_tel.strip(),
+                                            cpf=fmt.documento(m_cpf.strip(), "cpf"),
+                                            telefone_contato=fmt.telefone(m_tel.strip()),
                                             cnh_numero=m_cnh.strip(),
                                             cnh_categoria=m_cat,
                                             cnh_validade=m_val_cnh,
@@ -255,7 +256,7 @@ def render(ctx, *, consultar_cep=None):
 
             if vei_edit_obj:
                 st.markdown(
-                    f"<div class='edit-banner-pill'>Editando Veículo: {escape(str(vei_edit_obj['descricao_marca']))} ({escape(str(vei_edit_obj['placa']))})</div>",
+                    f"<div class='edit-banner-pill'>Editando Veículo: {escape(str(vei_edit_obj['descricao_marca']))} ({escape(fmt.placa(vei_edit_obj['placa']))})</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -271,8 +272,8 @@ def render(ctx, *, consultar_cep=None):
                 v_placa = vc2.text_input(
                     "Placa *",
                     key=f"{prefixo_vei}_placa",
-                    placeholder="ABC1D23",
-                    value=vei_edit_obj["placa"] if vei_edit_obj else "",
+                    placeholder="ABC1234 ou ABC1D23",
+                    value=fmt.placa(vei_edit_obj.get("placa")) if vei_edit_obj else "",
                 )
                 tipos_v = ["Carreta", "Bitrem", "Rodotrem", "Truck", "Toco", "3/4", "VUC", "Utilitário", "Van", "HR"]
                 if vei_edit_obj and vei_edit_obj.get("tipo_veiculo") and vei_edit_obj["tipo_veiculo"] not in tipos_v:
@@ -329,7 +330,7 @@ def render(ctx, *, consultar_cep=None):
                                     if obj_v is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_v.descricao_marca = v_desc.strip()
-                                    obj_v.placa = v_placa.strip().upper()
+                                    obj_v.placa = fmt.para_gravar(v_placa, obj_v.placa, fmt.placa)
                                     obj_v.tipo_veiculo = v_tipo
                                     obj_v.renavam = v_renavam.strip() if v_renavam.strip() else None
                                     obj_v.ano_fabricacao = to_int(v_ano, 2024)
@@ -339,7 +340,7 @@ def render(ctx, *, consultar_cep=None):
                                     db.add(
                                         Veiculo(
                                             descricao_marca=v_desc.strip(),
-                                            placa=v_placa.strip().upper(),
+                                            placa=fmt.placa(v_placa.strip()),
                                             tipo_veiculo=v_tipo,
                                             renavam=v_renavam.strip() if v_renavam.strip() else None,
                                             ano_fabricacao=to_int(v_ano, 2024),
@@ -369,7 +370,7 @@ def render(ctx, *, consultar_cep=None):
                         vid = v["id_veiculo"]
                         lv1, lv2, lv3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         lv1.markdown(
-                            f"**{escape(str(v['descricao_marca']))}** <span style='color:#64748B;font-size:0.78rem;'>| Placa: {escape(str(v['placa']))} | {escape(str(v.get('tipo_veiculo') or '-'))}</span>",
+                            f"**{escape(str(v['descricao_marca']))}** <span style='color:#64748B;font-size:0.78rem;'>| Placa: {escape(fmt.placa(v['placa']))} | {escape(str(v.get('tipo_veiculo') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
                         if lv2.button("Editar", key=f"ed_v_{vid}", width="stretch"):
@@ -383,7 +384,7 @@ def render(ctx, *, consultar_cep=None):
 
                         if st.session_state.get("confirm_ed_vei") == vid:
                             st.markdown(
-                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(v['descricao_marca']))} ({escape(str(v['placa']))})</strong>?</div>",
+                                f"<div class='confirm-box-edit'>Confirmar edição de <strong>{escape(str(v['descricao_marca']))} ({escape(fmt.placa(v['placa']))})</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
@@ -397,7 +398,7 @@ def render(ctx, *, consultar_cep=None):
 
                         if st.session_state.get("confirm_dl_vei") == vid:
                             st.markdown(
-                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(v['descricao_marca']))} ({escape(str(v['placa']))})</strong>?</div>",
+                                f"<div class='confirm-box-del'>Excluir permanentemente <strong>{escape(str(v['descricao_marca']))} ({escape(fmt.placa(v['placa']))})</strong>?</div>",
                                 unsafe_allow_html=True,
                             )
                             b_ok, b_no = st.columns(2)
@@ -463,8 +464,8 @@ def render(ctx, *, consultar_cep=None):
                 c_doc = cc3.text_input(
                     "CNPJ / CPF *",
                     key=f"{prefixo_cli}_doc",
-                    placeholder="00.000.000/0001-00",
-                    value=cli_edit_obj["cnpj_cpf"] if cli_edit_obj else "",
+                    placeholder="CPF ou CNPJ",
+                    value=fmt.documento(cli_edit_obj.get("cnpj_cpf")) if cli_edit_obj else "",
                 )
                 c_ie = cc4.text_input(
                     "Inscrição Estadual",
@@ -491,7 +492,7 @@ def render(ctx, *, consultar_cep=None):
                     "Telefone",
                     key=f"{prefixo_cli}_telefone",
                     placeholder="(11) 4748-9000",
-                    value=(cli_edit_obj.get("telefone_comercial") or "") if cli_edit_obj else "",
+                    value=fmt.telefone(cli_edit_obj.get("telefone_comercial")) if cli_edit_obj else "",
                 )
                 c_email = cc8.text_input(
                     "E-mail",
@@ -519,10 +520,10 @@ def render(ctx, *, consultar_cep=None):
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_c.razao_social = c_razao.strip()
                                     obj_c.nome_fantasia = c_fantasia.strip() if c_fantasia.strip() else None
-                                    obj_c.cnpj_cpf = c_doc.strip()
+                                    obj_c.cnpj_cpf = fmt.para_gravar(c_doc, obj_c.cnpj_cpf, fmt.documento)
                                     obj_c.inscricao_estadual = c_ie.strip()
                                     obj_c.responsavel_comercial = c_resp.strip()
-                                    obj_c.telefone_comercial = c_tel.strip()
+                                    obj_c.telefone_comercial = fmt.para_gravar(c_tel, obj_c.telefone_comercial, fmt.telefone)
                                     obj_c.email_financeiro = c_email.strip()
                                     obj_c.prazo_pagamento_dias = to_int(c_prazo, 30)
                                     obj_c.cep = c_cep.strip()
@@ -534,10 +535,10 @@ def render(ctx, *, consultar_cep=None):
                                         Cliente(
                                             razao_social=c_razao.strip(),
                                             nome_fantasia=c_fantasia.strip() if c_fantasia.strip() else None,
-                                            cnpj_cpf=c_doc.strip(),
+                                            cnpj_cpf=fmt.documento(c_doc.strip()),
                                             inscricao_estadual=c_ie.strip(),
                                             responsavel_comercial=c_resp.strip(),
-                                            telefone_comercial=c_tel.strip(),
+                                            telefone_comercial=fmt.telefone(c_tel.strip()),
                                             email_financeiro=c_email.strip(),
                                             prazo_pagamento_dias=to_int(c_prazo, 30),
                                             cep=c_cep.strip(),
@@ -570,7 +571,7 @@ def render(ctx, *, consultar_cep=None):
                         ft_txt = f" ({c['nome_fantasia']})" if c.get("nome_fantasia") else ""
                         cid_txt = f" — {c['cidade']}/{c['uf']}" if (c.get("cidade") or c.get("uf")) else ""
                         lc1.markdown(
-                            f"**{escape(str(c['razao_social']))}**{escape(str(ft_txt))} <span style='color:#64748B;font-size:0.78rem;'>| Doc: {escape(str(c['cnpj_cpf']))}{escape(str(cid_txt))}</span>",
+                            f"**{escape(str(c['razao_social']))}**{escape(str(ft_txt))} <span style='color:#64748B;font-size:0.78rem;'>| Doc: {escape(fmt.documento(c['cnpj_cpf']))}{escape(str(cid_txt))}</span>",
                             unsafe_allow_html=True,
                         )
                         if lc2.button("Editar", key=f"ed_c_{cid}", width="stretch"):
@@ -683,7 +684,7 @@ def render(ctx, *, consultar_cep=None):
             l_contato = st.text_input(
                 "Contato / Portaria",
                 placeholder="Nome / Telefone",
-                value=(loc_edit_obj.get("contato_portaria") or "") if loc_edit_obj else "",
+                value=fmt.telefone(loc_edit_obj.get("contato_portaria")) if loc_edit_obj else "",
                 key=f"cad_loc_cont_{edit_loc_id or 'new'}",
             )
 
@@ -737,7 +738,7 @@ def render(ctx, *, consultar_cep=None):
                                 obj_l.endereco_completo = l_end.strip()
                                 obj_l.cidade = l_cid.strip()
                                 obj_l.uf = l_uf.strip().upper()
-                                obj_l.contato_portaria = l_contato.strip()
+                                obj_l.contato_portaria = fmt.para_gravar(l_contato, obj_l.contato_portaria, fmt.telefone)
                                 obj_l.restricao_horario = restricao_final
                             st.session_state["edit_loc_id"] = None
                         else:
@@ -750,7 +751,7 @@ def render(ctx, *, consultar_cep=None):
                                     endereco_completo=l_end.strip(),
                                     cidade=l_cid.strip(),
                                     uf=l_uf.strip().upper(),
-                                    contato_portaria=l_contato.strip(),
+                                    contato_portaria=fmt.telefone(l_contato.strip()),
                                     restricao_horario=restricao_final,
                                 )
                             )
@@ -867,8 +868,8 @@ def render(ctx, *, consultar_cep=None):
                 f_cnpj = fc1.text_input(
                     "CNPJ",
                     key=f"{prefixo_forn}_cnpj",
-                    placeholder="00.000.000/0001-00",
-                    value=(forn_edit_obj.get("cnpj") or "") if forn_edit_obj else "",
+                    placeholder="12.ABC.345/0001-90",
+                    value=fmt.documento(forn_edit_obj.get("cnpj"), "cnpj") if forn_edit_obj else "",
                 )
                 idx_cat_f = (
                     CATEGORIAS_DESPESA_FORNECEDOR.index(forn_edit_obj["categoria_servico"])
@@ -907,7 +908,7 @@ def render(ctx, *, consultar_cep=None):
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
                                     obj_f.razao_social = f_razao.strip() if f_razao.strip() else None
                                     obj_f.nome_fantasia = f_fantasia.strip()
-                                    obj_f.cnpj = f_cnpj.strip() if f_cnpj.strip() else None
+                                    obj_f.cnpj = fmt.para_gravar(f_cnpj, obj_f.cnpj, fmt.documento, "cnpj") or None
                                     obj_f.categoria_servico = f_cat
                                     obj_f.cidade = f_cid.strip()
                                     obj_f.uf = f_uf.strip().upper()
@@ -916,7 +917,7 @@ def render(ctx, *, consultar_cep=None):
                                         Fornecedor(
                                             razao_social=f_razao.strip() if f_razao.strip() else None,
                                             nome_fantasia=f_fantasia.strip(),
-                                            cnpj=f_cnpj.strip() if f_cnpj.strip() else None,
+                                            cnpj=fmt.documento(f_cnpj.strip(), "cnpj") or None,
                                             categoria_servico=f_cat,
                                             cidade=f_cid.strip(),
                                             uf=f_uf.strip().upper(),

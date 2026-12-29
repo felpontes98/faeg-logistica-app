@@ -3,6 +3,7 @@ import pandas as pd
 from html import escape
 
 import streamlit as st
+from faeg_app import formatacao as fmt
 from views.formulario_despesa import abrir_edicao, render_formulario_despesa
 from database.despesas import consultar_edicoes
 
@@ -50,7 +51,7 @@ def render(ctx):
             if not c.nome_operacao.startswith("Individual - ")
         }
     veiculos_destino = {
-        v["id_veiculo"]: f"{v['descricao_marca']} ({v['placa']})"
+        v["id_veiculo"]: f"{v['descricao_marca']} ({fmt.placa(v['placa'])})"
         for v in veiculos_db
     }
     try:
@@ -118,10 +119,10 @@ def render(ctx):
                 data_tipo_rotulo = "Data do abastecimento" if item["tipo_despesa"] in {"Posto de Combustível", "Abast. ARLA"} else "Data da despesa"
                 col_t2.caption(f"{data_tipo_rotulo}: {item['data_despesa'].strftime('%d/%m/%Y')}")
             if item.get("odometro_abastecimento") is not None:
-                col_t2.caption(f"Odômetro no abastecimento: {item['odometro_abastecimento']} km")
+                col_t2.caption(f"Odômetro no abastecimento: {fmt.numero(item['odometro_abastecimento'], 0)} km")
             casas = 4 if item["tipo_despesa"] in {"Posto de Combustível", "Abast. ARLA"} else 2
-            preco = f"{item['valor_unitario']:.{casas}f}".replace(".", ",")
-            quantidade = f"{item['quantidade']:.2f}".replace(".", ",")
+            preco = fmt.numero(item["valor_unitario"], casas)
+            quantidade = fmt.numero(item["quantidade"])
             col_t3.markdown(f"{quantidade} × R$ {preco}")
             col_t4.markdown(f"**{fmt_brl(item['valor_total'])}**")
             if not viagem_sel_id:
@@ -190,7 +191,7 @@ def render(ctx):
             ]
             if historico_desp_ciclo:
                 st.dataframe(
-                    pd.DataFrame([
+                    fmt.tabela([
                         {
                             "Data": d["data_despesa"].strftime("%d/%m/%Y"),
                             "Tipo": d["tipo_despesa"],
@@ -279,7 +280,7 @@ def render(ctx):
         )
         if pendentes_veiculo:
             st.dataframe(
-                pd.DataFrame([
+                fmt.tabela([
                     {
                         "ID": d["id_despesa_veiculo"],
                         "Data": d["data_despesa"].strftime("%d/%m/%Y"),
@@ -472,7 +473,7 @@ def render(ctx):
             historico_movimentacoes = carregar_historico_atribuicoes_veiculo()
             if historico_movimentacoes:
                 st.markdown("**Histórico de atribuições e estornos**")
-                st.dataframe(pd.DataFrame([
+                st.dataframe(fmt.tabela([
                     {
                         "Data e Hora": e["data_evento"].strftime("%d/%m/%Y %H:%M"),
                         "ID Despesa Veículo": e["id_despesa_veiculo"],
@@ -504,7 +505,7 @@ def render(ctx):
             if not abast_historico:
                 st.info("Nenhum abastecimento registrado para este veículo.")
             else:
-                st.dataframe(pd.DataFrame([
+                st.dataframe(fmt.tabela([
                     {
                         "Data": a["data_abastecimento"].strftime("%d/%m/%Y"),
                         "Combustível": a["tipo_combustivel"],
