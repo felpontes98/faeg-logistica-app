@@ -678,18 +678,18 @@ def carregar_todas_viagens_consulta():
     with SessionLocal() as session:
         viagens_raw = session.query(Viagem).order_by(Viagem.id_viagem.desc()).all()
         despesas_all = session.query(ViagemDespesa).all()
-        recebidos_por_viagem = {}
-        # A consulta consolidada usa uma única sessão para viagens e recebimentos.
-        # Não mistura os dados atuais das viagens com outro cache de 5 minutos.
-        for id_viagem_receb, valor_recebido, cancelado in session.query(
-            RecebimentoFrete.id_viagem,
+        # Agenda, painel e arquivo usam os mesmos pagamentos, sem outra consulta
+        # em cache ou dados de comprovantes compartilhados entre vários fretes.
+        pagamentos = {}
+        for r in session.query(
+            RecebimentoFrete.id_viagem, RecebimentoFrete.id_recebimento,
+            RecebimentoFrete.data_recebimento, RecebimentoFrete.tipo_parcela,
             RecebimentoFrete.valor_recebido,
-            RecebimentoFrete.cancelado,
-        ).all():
-            if not cancelado:
-                recebidos_por_viagem[id_viagem_receb] = (
-                    recebidos_por_viagem.get(id_viagem_receb, 0.0) + float(valor_recebido)
-                )
+        ).filter_by(cancelado=False).order_by(RecebimentoFrete.id_recebimento).all():
+            pagamentos.setdefault(r.id_viagem, []).append({
+                "id": r.id_recebimento, "data": r.data_recebimento,
+                "parcela": r.tipo_parcela, "valor": r.valor_recebido,
+            })
         desp_por_viagem = {}
         desp_detalhadas = []
         cod_map = {vg.id_viagem: resolver_codigo_viagem(vg, vg.ciclo) for vg in viagens_raw}
@@ -706,6 +706,7 @@ def carregar_todas_viagens_consulta():
                 desp_por_viagem[d.id_viagem] = desp_por_viagem.get(d.id_viagem, 0.0) + vt
             desp_detalhadas.append(
                 {
+                    "_id_viagem": d.id_viagem,
                     "Código Viagem": cod_map.get(d.id_viagem, f"V{d.id_viagem}"),
                     "Situação": "Cancelada" if d.cancelado else "Ativa",
                     "Motivo do cancelamento": d.motivo_cancelamento,
@@ -741,7 +742,8 @@ def carregar_todas_viagens_consulta():
             v_adi = to_float(fin.valor_adiantamento) if fin else 0.0
             v_sal = to_float(fin.valor_saldo) if fin else 0.0
             total_previsto = v_adi + v_sal
-            total_recebido_real = round(recebidos_por_viagem.get(vg.id_viagem, 0.0), 2)
+            ativos = pagamentos.get(vg.id_viagem, [])
+            total_recebido_real = float(sum(r["valor"] for r in ativos))
             financeiro_individual = vg.financeiro_frete is not None
             # Uma linha financeira legada do CICLO não pode ser replicada como
             # receita individual em vários fretes do mesmo grupo.
@@ -819,6 +821,9 @@ def carregar_todas_viagens_consulta():
                     "valor_negociado": v_neg,
                     "financeiro_individual": financeiro_individual,
                     "financeiro_legado_ambiguo": legado_ambiguo,
+                    "recebimentos_ativos": ativos,
+                    "data_prevista_adiantamento": fin.data_prevista_adiantamento if fin else None,
+                    "data_prevista_saldo": fin.data_prevista_saldo if fin else None,
                     "valor_adiantamento": v_adi,
                     "valor_saldo": v_sal,
                     "total_previsto": 0.0 if cancelada else total_previsto,

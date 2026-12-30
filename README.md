@@ -20,7 +20,14 @@ O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa ret
 - **Coleta e entrega.** O operador escolhe a execução da coleta por frete e confirma o local sugerido. A matriz pode contratar o serviço e a filial receber a carga. A atualização da rota respeita as edições manuais.
 - **Cadastros e endereços.** Os cadastros de clientes e locais permitem preencher o endereço pelo CEP ou digitá-lo manualmente. A consulta ao ViaCEP envia apenas os oito dígitos do CEP.
 - **Valores e despesas.** O sistema separa parcelas previstas de recebimentos confirmados e estimativas de consumo de despesas efetivas. O histórico das correções de despesas fica na etapa 7 e na exportação em Excel.
-- **Rascunhos e relatórios.** O operador pode retomar uma ficha incompleta antes de incluí-la nos resultados. O painel e o PDF consolidado usam os mesmos filtros. A exportação da base completa em Excel inclui todos os registros.
+- **Rascunhos e relatórios.** O operador pode retomar uma ficha incompleta antes de incluí-la nos resultados. O painel, o PDF consolidado e o Excel da seleção usam os mesmos filtros. A base completa tem uma ação separada na etapa 9.
+
+## Como consultar e exportar
+
+- Na etapa 9, abra **Agenda de recebimentos**. Selecione o contratante, a situação e o período de vencimento. A agenda desconta os pagamentos ativos das previsões da etapa 4 e mostra apenas saldos em aberto. Use **Atualizar dados** para trazer novos lançamentos.
+- Uma parcela sem data ou sem previsão aparece em **Sem data**. Se faltar a identificação da parcela paga entre vencimentos diferentes, ou a previsão divergir do contrato, confira o saldo em **Conferir parcela**. O sistema não atribui atraso nesses casos. Use o período **Sem data** com a situação **Todas** para reunir os dois grupos.
+- No **Painel Geral** e na etapa 10, escolha a data de operação, coleta ou entrega. Os dois limites do intervalo são incluídos. O resultado considera todas as movimentações dos fretes selecionados, mesmo quando o pagamento ocorreu em outra data. Fretes sem a data escolhida aparecem em **Todo o período** e **Sem data**.
+- O PDF e o Excel da agenda consideram apenas as pendências exibidas. Os arquivos do painel e o Excel da consulta seguem os respectivos filtros. Os gastos compartilhados continuam na conferência do ciclo. Para obter todos os cadastros e históricos, abra **Exportação separada · base completa** na etapa 9 e clique em **Preparar base completa**.
 
 ## Fluxo do sistema
 

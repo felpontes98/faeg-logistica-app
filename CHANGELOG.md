@@ -2,6 +2,13 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.3.6 — Agenda de recebimentos e relatórios
+
+- Agenda por vencimento, com pagamentos parciais, valores sem data e parcelas a conferir.
+- Períodos por operação, coleta ou entrega nas etapas 9 e 10, com datas inclusivas.
+- PDF e Excel da agenda, painel com PDF e Excel filtrados e consulta com Excel da seleção. Geração da base completa em ação separada na etapa 9.
+- Sem alteração no esquema de dados.
+
 ## v1.3.0 — Acesso individual com Google
 
 - Entrada com Google para contas autorizadas, além da restrição de acesso do Streamlit. O aplicativo verifica a identidade antes de carregar as fichas.

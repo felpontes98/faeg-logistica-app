@@ -7,7 +7,10 @@ from database.connection import SessionLocal
 from database.conferencia_duplicidades import COMBUSTIVEIS
 from database.fechamento_ciclos import consolidar_ciclos, reconciliar_resultado_gerencial
 from database.saidas_operacionais import consultar_todas_saidas, resumo_saidas
-from datetime import date
+from faeg_app.gravacao import limpar_consultas
+from faeg_app.relatorios_ui import (
+    MIME_XLSX, baixar_selecao, escolher_periodo, exibir_agenda, hoje_local,
+)
 from faeg_app.core import (
     OPCOES_SITUACAO_OPERACAO,
     carregar_alertas_despesas_cruzadas,
@@ -54,25 +57,18 @@ def render(ctx):
         unsafe_allow_html=True,
     )
 
+    hoje = hoje_local()
+    st.button("Atualizar dados", key="rel_atualizar", on_click=limpar_consultas,
+              help="Recarrega os lançamentos salvos, inclusive em outra sessão.")
     todas_vg_exp, desp_det_exp = carregar_todas_viagens_consulta()
-    todos_abast_exp = carregar_todos_abastecimentos()
-    xlsx_bytes_completo = gerar_excel_base_completa(
-        todas_vg_exp, desp_det_exp, motoristas_db, veiculos_db, clientes_db, locais_db, fornecedores_db,
-        abastecimentos=todos_abast_exp,
-        fechamentos_ciclos=consolidar_ciclos(todas_vg_exp, carregar_todas_despesas_ciclo()),
-        recebimentos=carregar_todos_recebimentos(),
-        despesas_ciclo=carregar_todas_despesas_ciclo(),
-        despesas_veiculo=carregar_todas_despesas_veiculo(),
-        atribuicoes_veiculo=carregar_historico_atribuicoes_veiculo(),
-        alertas_despesas=carregar_alertas_despesas_cruzadas(),
-    )
 
-    tab_rel_viagem, tab_rel_geral, tab_rel_ciclos, tab_rel_conferencia = st.tabs(
+    tab_rel_viagem, tab_rel_geral, tab_rel_ciclos, tab_rel_conferencia, tab_agenda = st.tabs(
         [
             "Viagem ativa",
             "Painel Geral",
             "Fechamento por ciclo",
             "Conferência financeira",
+            "Agenda de recebimentos",
         ]
     )
 
@@ -147,6 +143,7 @@ def render(ctx):
         vei_obj_r = next((v for v in veiculos_db if v["id_veiculo"] == get_campo("vei_id", 0)), None)
         dados_pdf = {
             "codigo": id_label_ctx,
+            "emissao": hoje,
             "id_frete": get_campo("id_frete") or "-",
             "cliente": cli_nome_ctx,
             "ciclo": get_campo("ciclo_nome") or "Individual",
@@ -181,25 +178,11 @@ def render(ctx):
         ]
         pdf_bytes = gerar_pdf_relatorio(dados_pdf, desps_pdf)
 
-        b_pdf, b_xls = st.columns(2)
-        with b_pdf:
-            st.download_button(
-                "Baixar relatório da viagem (PDF)",
-                data=pdf_bytes,
-                file_name=f"Relatorio_{id_label_ctx}.pdf",
-                mime="application/pdf",
-                width="stretch",
-                key="dl_pdf_viagem_ativa",
-            )
-        with b_xls:
-            st.download_button(
-                "Exportar base completa (.xlsx)",
-                data=xlsx_bytes_completo,
-                file_name="Base_Completa_FAEG.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                width="stretch",
-                key="dl_xlsx_viagem_ativa",
-            )
+        st.download_button(
+            "Baixar relatório da viagem (PDF)", data=pdf_bytes,
+            file_name=f"Relatorio_{id_label_ctx}.pdf", mime="application/pdf",
+            width="stretch", key="dl_pdf_viagem_ativa", on_click="ignore",
+        )
 
         if desps_r:
             st.markdown('<div class="sec-subtitle">Distribuição de Gastos por Categoria</div>', unsafe_allow_html=True)
@@ -237,7 +220,7 @@ def render(ctx):
                     key="bi_filtro_tipo",
                 )
             with fg3:
-                nomes = {chave_cliente(v): nome_cliente(v) for v in todas_vg_exp if v.get("id_cliente")}
+                nomes = {chave_cliente(v): nome_cliente(v) for v in todas_vg_exp if v.get("id_cliente") is not None}
                 clientes_bi_ops = [None] + sorted(nomes, key=lambda k: nomes[k].split(" · ", 1)[-1].casefold())
                 bi_cliente = st.selectbox(
                     "CLIENTE CONTRATANTE",
@@ -249,228 +232,22 @@ def render(ctx):
             filtro_financeiro = st.selectbox(
                 "Situação financeira", ["Todas"] + sorted({situacao_financeira(v) for v in todas_vg_exp}),
                 key="bi_financeiro")
-            filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro, nomes.get(bi_cliente))
-            vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
-            st.text(filtros.descricao)
-            cancelados = [v for v in vg_bi_filtradas if v.get("status") == "Cancelada"]
-            nota_cancelados = ""
-            if cancelados:
-                em_revisao = sum(v["total_recebido"] for v in cancelados)
-                nota_cancelados = (f"Cancelados fora da cobrança: {len(cancelados)}. "
-                                   f"Recebimentos a conferir já incluídos no caixa: {fmt_brl(em_revisao)}.")
-                st.info(nota_cancelados)
-            if not vg_bi_filtradas:
-                st.info("Nenhuma viagem corresponde aos filtros atuais. O PDF mostrará zero viagens.")
-
-            rec_global = sum(v["receita_base"] for v in vg_bi_filtradas)
-            desp_global = sum(v["total_despesas"] for v in vg_bi_filtradas)
-            res_global = rec_global - desp_global
-            recebimentos_global = round(sum(v["total_recebido"] for v in vg_bi_filtradas), 2)
-            saldo_global_confiavel = all(v["saldo_a_receber"] is not None for v in vg_bi_filtradas)
-            saldo_global = round(sum(v["saldo_a_receber"] or 0 for v in vg_bi_filtradas), 2)
-            mistura_ciclos_bi = any(v["tipo_viagem"] == "Ciclo" for v in vg_bi_filtradas)
-            margem_global = (
-                (res_global / rec_global) * 100.0
-                if rec_global > 0 and not mistura_ciclos_bi
-                and not any(v["financeiro_legado_ambiguo"] for v in vg_bi_filtradas)
-                else None
-            )
-            if mistura_ciclos_bi:
-                st.caption("O BI por frete não atribui despesas nem KM comuns aos serviços. "
-                           "A margem e o custo por KM do conjunto filtrado devem ser consultados "
-                           "no fechamento por ciclo, não por frete.")
-            distancias = {}
-            for v in vg_bi_filtradas:
-                if v.get("tem_saidas"):
-                    distancias[("operacao", v["id_ciclo"])] = v["km_real_operacao"]
+            periodo = escolher_periodo("bi", hoje)
+            if periodo is not None:
+                filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro, nomes.get(bi_cliente), periodo)
+                vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
+                st.text(filtros.descricao)
+                cancelados = [v for v in vg_bi_filtradas if v.get("status") == "Cancelada"]
+                nota_cancelados = ""
+                if cancelados:
+                    em_revisao = sum(v["total_recebido"] for v in cancelados)
+                    nota_cancelados = (f"Cancelados fora da cobrança: {len(cancelados)}. "
+                                       f"Recebimentos a conferir já incluídos no caixa: {fmt_brl(em_revisao)}.")
+                    st.info(nota_cancelados)
+                if not vg_bi_filtradas:
+                    st.info("Nenhuma viagem corresponde aos filtros atuais. Ajuste a seleção para exportar.")
                 else:
-                    distancias[("frete", v["id_viagem"])] = v["km_rodado"]
-            km_global = sum(km for km in distancias.values() if km is not None)
-            quantos_com_odometro = sum(km is not None for km in distancias.values())
-            km_completo = bool(distancias) and quantos_com_odometro == len(distancias)
-            if mistura_ciclos_bi:
-                st.caption("O KM físico considera cada operação presente no filtro por inteiro, uma única vez.")
-            custo_km_global = ((desp_global / km_global)
-                                if km_global > 0 and km_completo and not mistura_ciclos_bi else None)
-            km_global_fmt = (
-                f"{fmt.numero(km_global, 0)} km" + (" (parcial)" if not km_completo else "")
-                if quantos_com_odometro else "Não informado"
-            )
-
-            st.markdown('<div class="sec-subtitle">Indicadores Globais Consolidados</div>', unsafe_allow_html=True)
-            exibir_indicadores(
-                [
-                    ("Viagens Analisadas", len(vg_bi_filtradas)),
-                    ("Receita Consolidada", fmt_brl(rec_global)),
-                    ("Despesas dos Fretes", fmt_brl(desp_global)),
-                ],
-                colunas=3,
-            )
-            exibir_indicadores(
-                [
-                    ("Resultado Operacional Parcial", fmt_brl(res_global), "destaque"),
-                    ("Margem Operacional", f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável"),
-                    ("KM Registrado / Custo Médio KM", f"{km_global_fmt} / {fmt_brl(custo_km_global) if custo_km_global is not None else 'Não informado'}"),
-                ],
-                colunas=3,
-            )
-            exibir_indicadores(
-                [
-                    ("Recebimentos Confirmados", fmt_brl(recebimentos_global)),
-                    ("Saldo em Aberto", fmt_brl(saldo_global) if saldo_global_confiavel else "Conferir financeiro legado", "destaque"),
-                ],
-                colunas=2,
-            )
-            st.caption(
-                "Este BI é filtrado por frete/cliente e não inclui despesas compartilhadas do ciclo, "
-                "pois não há rateio aprovado. Consulte 'Fechamento por Ciclo' para o resultado "
-                "que inclui esses gastos uma única vez. Não some os dois painéis."
-            )
-            if not km_completo:
-                st.caption("KM total parcial: existem fretes sem as duas leituras de odômetro. Custo médio por KM global fica indisponível.")
-            if any(v["financeiro_legado_ambiguo"] for v in vg_bi_filtradas):
-                st.warning("Alguns fretes antigos compartilham o financeiro do ciclo. Esses valores foram excluídos dos totais por frete até a conferência, evitando receita duplicada.")
-
-            # Agrupamento por Cliente
-            ranking_cli_lista = []
-            if vg_bi_filtradas:
-                df_bi_vg = pd.DataFrame(vg_bi_filtradas)
-                df_bi_vg["chave"] = [chave_cliente(v) for v in vg_bi_filtradas]
-                grp_cli = (
-                    df_bi_vg.groupby("chave", as_index=False, sort=False)
-                    .agg(
-                        viagens=("id_viagem", "count"),
-                        receita=("receita_base", "sum"),
-                        recebido=("total_recebido", "sum"),
-                        despesas=("total_despesas", "sum"),
-                        resultado=("resultado_liquido", "sum"),
-                    )
-                    .sort_values("resultado", ascending=False)
-                )
-                # O recorte de um cliente pode misturar fretes individuais e ciclos.
-                # Sem rateio, a margem desse grupo não é comparável à dos individuais.
-                sem_margem = clientes_sem_margem(vg_bi_filtradas)
-                for _, row_c in grp_cli.iterrows():
-                    mg_c = (
-                        (row_c["resultado"] / row_c["receita"]) * 100.0
-                        if row_c["receita"] > 0 and row_c["chave"] not in sem_margem else None
-                    )
-                    ranking_cli_lista.append(
-                        {
-                            "cliente": nomes.get(row_c["chave"], str(row_c["chave"])),
-                            "viagens": int(row_c["viagens"]),
-                            "receita": float(row_c["receita"]),
-                            "recebido": float(row_c["recebido"]),
-                            "despesas": float(row_c["despesas"]),
-                            "resultado": float(row_c["resultado"]),
-                            "margem": mg_c,
-                            "receita_fmt": fmt_brl(row_c["receita"]),
-                            "recebido_fmt": fmt_brl(row_c["recebido"]),
-                            "despesa_fmt": fmt_brl(row_c["despesas"]),
-                            "resultado_fmt": fmt_brl(row_c["resultado"]),
-                            "margem_fmt": f"{fmt.numero(mg_c, 1)}%" if mg_c is not None else "Não calculável",
-                        }
-                    )
-
-            # Agrupamento de Despesas por Categoria
-            desp_cat_lista = []
-            if desps_bi_filtradas:
-                df_bi_desp = pd.DataFrame(desps_bi_filtradas)
-                grp_cat = (
-                    df_bi_desp.groupby("Tipo Despesa", as_index=False)["Valor Total (R$)"]
-                    .sum()
-                    .sort_values("Valor Total (R$)", ascending=False)
-                )
-                tot_cat_soma = float(grp_cat["Valor Total (R$)"].sum())
-                for _, row_d in grp_cat.iterrows():
-                    val_cat = float(row_d["Valor Total (R$)"])
-                    pct_cat = ((val_cat / tot_cat_soma) * 100.0) if tot_cat_soma > 0 else 0.0
-                    desp_cat_lista.append(
-                        {
-                            "categoria": row_d["Tipo Despesa"],
-                            "total": val_cat,
-                            "total_fmt": fmt_brl(val_cat),
-                            "pct_fmt": f"{fmt.numero(pct_cat, 1)}%",
-                        }
-                    )
-
-            g_col1, g_col2 = st.columns(2)
-            with g_col1:
-                st.markdown('<div class="sec-subtitle">Despesas por Categoria (Consolidado)</div>', unsafe_allow_html=True)
-                if desp_cat_lista:
-                    df_chart_cat_bi = pd.DataFrame(desp_cat_lista)[["categoria", "total"]].rename(
-                        columns={"categoria": "Categoria", "total": "Total (R$)"}
-                    )
-                    st.bar_chart(df_chart_cat_bi.set_index("Categoria"), color="#F34D25")
-                else:
-                    st.info("Sem despesas registradas para o filtro selecionado.")
-
-            with g_col2:
-                st.markdown('<div class="sec-subtitle">Resultado Operacional Parcial por Cliente</div>', unsafe_allow_html=True)
-                if ranking_cli_lista:
-                    df_chart_cli_bi = pd.DataFrame(ranking_cli_lista)[["cliente", "resultado"]].rename(
-                        columns={"cliente": "Cliente", "resultado": "Resultado Operacional Parcial (R$)"}
-                    )
-                    st.bar_chart(df_chart_cli_bi.set_index("Cliente"), color="#0D263C")
-                else:
-                    st.info("Sem viagens filtradas para exibir o ranking por cliente.")
-
-            if ranking_cli_lista:
-                st.markdown('<div class="sec-subtitle">Resumo Executivo por Cliente</div>', unsafe_allow_html=True)
-                df_tabela_cli = pd.DataFrame(
-                    [
-                        {
-                            "Cliente": r["cliente"],
-                            "Viagens": r["viagens"],
-                            "Receita Total": r["receita_fmt"],
-                            "Recebido de Fato": r["recebido_fmt"],
-                            "Despesas dos Fretes": r["despesa_fmt"],
-                            "Resultado Operacional Parcial": r["resultado_fmt"],
-                            "Margem (%)": r["margem_fmt"],
-                        }
-                        for r in ranking_cli_lista
-                    ]
-                )
-                st.dataframe(df_tabela_cli, width="stretch", hide_index=True)
-
-            st.markdown('<div class="sec-subtitle">Exportação Executiva Consolidada</div>', unsafe_allow_html=True)
-            resumo_pdf_bi = {
-                "filtro_desc": filtros.descricao,
-                "cancelamentos": nota_cancelados,
-                "qtd_viagens": len(vg_bi_filtradas),
-                "km_total_fmt": km_global_fmt,
-                "receita_fmt": fmt_brl(rec_global),
-                "despesa_fmt": fmt_brl(desp_global),
-                "resultado_fmt": fmt_brl(res_global),
-                "recebido_fmt": fmt_brl(recebimentos_global),
-                "saldo_fmt": fmt_brl(saldo_global) if saldo_global_confiavel else "Conferir legado",
-                "margem_fmt": f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável",
-            }
-            pdf_bi_bytes = gerar_pdf_relatorio_consolidado(
-                resumo_pdf_bi, ranking_cli_lista, desp_cat_lista
-            )
-
-            st.caption("O PDF acompanha os filtros do painel. A planilha contém a base completa, "
-                       "incluindo os demais fretes e os cadastros.")
-            eb1, eb2 = st.columns(2)
-            with eb1:
-                st.download_button(
-                    "Baixar PDF com os filtros do painel",
-                    data=pdf_bi_bytes,
-                    file_name=f"Relatorio_Consolidado_FAEG_{date.today().strftime('%Y%m%d')}.pdf",
-                    mime="application/pdf",
-                    width="stretch",
-                    key="dl_pdf_consolidado_bi",
-                )
-            with eb2:
-                st.download_button(
-                    "Exportar base completa sem filtros (.xlsx)",
-                    data=xlsx_bytes_completo,
-                    file_name="Base_Completa_FAEG.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    width="stretch",
-                    key="dl_xlsx_consolidado_bi",
-                )
+                    _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_cancelados, hoje)
 
     # ----------------------------------------------------------------------
     # SUB-ABA 3: CONSOLIDAÇÃO POR ID INTERNO DO CICLO
@@ -662,4 +439,231 @@ def render(ctx):
             "na aba Possiveis_Duplicidades; nenhum registro é excluído automaticamente."
         )
 
+    with tab_agenda:
+        exibir_agenda(todas_vg_exp, hoje)
+
+    with st.expander("Exportação separada · base completa"):
+        st.caption("Inclui todos os fretes, cadastros e históricos, independentemente dos filtros. "
+                   "Para obter só a seleção, use os botões do painel ou da agenda.")
+        if st.button("Preparar base completa", key="preparar_base"):
+            todos_abast_exp = carregar_todos_abastecimentos()
+            xlsx_bytes_completo = gerar_excel_base_completa(
+                todas_vg_exp, desp_det_exp, motoristas_db, veiculos_db, clientes_db, locais_db, fornecedores_db,
+                abastecimentos=todos_abast_exp,
+                fechamentos_ciclos=fechamentos_salvos,
+                recebimentos=carregar_todos_recebimentos(),
+                despesas_ciclo=carregar_todas_despesas_ciclo(),
+                despesas_veiculo=carregar_todas_despesas_veiculo(),
+                atribuicoes_veiculo=carregar_historico_atribuicoes_veiculo(),
+                alertas_despesas=carregar_alertas_despesas_cruzadas(),
+            )
+            st.download_button(
+                "Baixar base completa sem filtros (.xlsx)", data=xlsx_bytes_completo,
+                file_name="Base_Completa_FAEG.xlsx", mime=MIME_XLSX, width="stretch",
+                key="dl_xlsx_base_completa", on_click="ignore",
+            )
+
     render_navegacao_rodape(8, MENU_ITENS)
+
+
+def _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_cancelados, hoje):
+    rec_global = sum(v["receita_base"] for v in vg_bi_filtradas)
+    desp_global = sum(v["total_despesas"] for v in vg_bi_filtradas)
+    res_global = rec_global - desp_global
+    recebimentos_global = round(sum(v["total_recebido"] for v in vg_bi_filtradas), 2)
+    saldo_global_confiavel = all(v["saldo_a_receber"] is not None for v in vg_bi_filtradas)
+    saldo_global = round(sum(v["saldo_a_receber"] or 0 for v in vg_bi_filtradas), 2)
+    mistura_ciclos_bi = any(v["tipo_viagem"] == "Ciclo" for v in vg_bi_filtradas)
+    margem_global = (
+        (res_global / rec_global) * 100.0
+        if rec_global > 0 and not mistura_ciclos_bi
+        and not any(v["financeiro_legado_ambiguo"] for v in vg_bi_filtradas)
+        else None
+    )
+    if mistura_ciclos_bi:
+        st.caption("O BI por frete não atribui despesas nem KM comuns aos serviços. "
+                   "A margem e o custo por KM do conjunto filtrado devem ser consultados "
+                   "no fechamento por ciclo, não por frete.")
+    distancias = {}
+    for v in vg_bi_filtradas:
+        if v.get("tem_saidas"):
+            distancias[("operacao", v["id_ciclo"])] = v["km_real_operacao"]
+        else:
+            distancias[("frete", v["id_viagem"])] = v["km_rodado"]
+    km_global = sum(km for km in distancias.values() if km is not None)
+    quantos_com_odometro = sum(km is not None for km in distancias.values())
+    km_completo = bool(distancias) and quantos_com_odometro == len(distancias)
+    if mistura_ciclos_bi:
+        st.caption("O KM físico considera cada operação presente no filtro por inteiro, uma única vez.")
+    custo_km_global = ((desp_global / km_global)
+                        if km_global > 0 and km_completo and not mistura_ciclos_bi else None)
+    km_global_fmt = (
+        f"{fmt.numero(km_global, 0)} km" + (" (parcial)" if not km_completo else "")
+        if quantos_com_odometro else "Não informado"
+    )
+
+    st.markdown('<div class="sec-subtitle">Indicadores Globais Consolidados</div>', unsafe_allow_html=True)
+    exibir_indicadores(
+        [
+            ("Viagens Analisadas", len(vg_bi_filtradas)),
+            ("Receita Consolidada", fmt_brl(rec_global)),
+            ("Despesas dos Fretes", fmt_brl(desp_global)),
+        ],
+        colunas=3,
+    )
+    exibir_indicadores(
+        [
+            ("Resultado Operacional Parcial", fmt_brl(res_global), "destaque"),
+            ("Margem Operacional", f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável"),
+            ("KM Registrado / Custo Médio KM", f"{km_global_fmt} / {fmt_brl(custo_km_global) if custo_km_global is not None else 'Não informado'}"),
+        ],
+        colunas=3,
+    )
+    exibir_indicadores(
+        [
+            ("Recebimentos Confirmados", fmt_brl(recebimentos_global)),
+            ("Saldo em Aberto", fmt_brl(saldo_global) if saldo_global_confiavel else "Conferir financeiro legado", "destaque"),
+        ],
+        colunas=2,
+    )
+    st.caption(
+        "Este BI é filtrado por frete/cliente e não inclui despesas compartilhadas do ciclo, "
+        "pois não há rateio aprovado. Consulte 'Fechamento por Ciclo' para o resultado "
+        "que inclui esses gastos uma única vez. Não some os dois painéis."
+    )
+    if vg_bi_filtradas and not km_completo:
+        st.caption("KM total parcial: existem fretes sem as duas leituras de odômetro. Custo médio por KM global fica indisponível.")
+    if any(v["financeiro_legado_ambiguo"] for v in vg_bi_filtradas):
+        st.warning("Alguns fretes antigos compartilham o financeiro do ciclo. Esses valores foram excluídos dos totais por frete até a conferência, evitando receita duplicada.")
+
+    # Agrupamento por Cliente
+    ranking_cli_lista = []
+    if vg_bi_filtradas:
+        df_bi_vg = pd.DataFrame(vg_bi_filtradas)
+        df_bi_vg["chave"] = [chave_cliente(v) for v in vg_bi_filtradas]
+        grp_cli = (
+            df_bi_vg.groupby("chave", as_index=False, sort=False)
+            .agg(
+                viagens=("id_viagem", "count"),
+                receita=("receita_base", "sum"),
+                recebido=("total_recebido", "sum"),
+                despesas=("total_despesas", "sum"),
+                resultado=("resultado_liquido", "sum"),
+            )
+            .sort_values("resultado", ascending=False)
+        )
+        # O recorte de um cliente pode misturar fretes individuais e ciclos.
+        # Sem rateio, a margem desse grupo não é comparável à dos individuais.
+        sem_margem = clientes_sem_margem(vg_bi_filtradas)
+        for _, row_c in grp_cli.iterrows():
+            mg_c = (
+                (row_c["resultado"] / row_c["receita"]) * 100.0
+                if row_c["receita"] > 0 and row_c["chave"] not in sem_margem else None
+            )
+            ranking_cli_lista.append(
+                {
+                    "cliente": nomes.get(row_c["chave"], str(row_c["chave"])),
+                    "viagens": int(row_c["viagens"]),
+                    "receita": float(row_c["receita"]),
+                    "recebido": float(row_c["recebido"]),
+                    "despesas": float(row_c["despesas"]),
+                    "resultado": float(row_c["resultado"]),
+                    "margem": mg_c,
+                    "receita_fmt": fmt_brl(row_c["receita"]),
+                    "recebido_fmt": fmt_brl(row_c["recebido"]),
+                    "despesa_fmt": fmt_brl(row_c["despesas"]),
+                    "resultado_fmt": fmt_brl(row_c["resultado"]),
+                    "margem_fmt": f"{fmt.numero(mg_c, 1)}%" if mg_c is not None else "Não calculável",
+                }
+            )
+
+    # Agrupamento de Despesas por Categoria
+    desp_cat_lista = []
+    if desps_bi_filtradas:
+        df_bi_desp = pd.DataFrame(desps_bi_filtradas)
+        grp_cat = (
+            df_bi_desp.groupby("Tipo Despesa", as_index=False)["Valor Total (R$)"]
+            .sum()
+            .sort_values("Valor Total (R$)", ascending=False)
+        )
+        tot_cat_soma = float(grp_cat["Valor Total (R$)"].sum())
+        for _, row_d in grp_cat.iterrows():
+            val_cat = float(row_d["Valor Total (R$)"])
+            pct_cat = ((val_cat / tot_cat_soma) * 100.0) if tot_cat_soma > 0 else 0.0
+            desp_cat_lista.append(
+                {
+                    "categoria": row_d["Tipo Despesa"],
+                    "total": val_cat,
+                    "total_fmt": fmt_brl(val_cat),
+                    "pct_fmt": f"{fmt.numero(pct_cat, 1)}%",
+                }
+            )
+
+    g_col1, g_col2 = st.columns(2)
+    with g_col1:
+        st.markdown('<div class="sec-subtitle">Despesas por Categoria (Consolidado)</div>', unsafe_allow_html=True)
+        if desp_cat_lista:
+            df_chart_cat_bi = pd.DataFrame(desp_cat_lista)[["categoria", "total"]].rename(
+                columns={"categoria": "Categoria", "total": "Total (R$)"}
+            )
+            st.bar_chart(df_chart_cat_bi.set_index("Categoria"), color="#F34D25")
+        else:
+            st.info("Sem despesas registradas para o filtro selecionado.")
+
+    with g_col2:
+        st.markdown('<div class="sec-subtitle">Resultado Operacional Parcial por Cliente</div>', unsafe_allow_html=True)
+        if ranking_cli_lista:
+            df_chart_cli_bi = pd.DataFrame(ranking_cli_lista)[["cliente", "resultado"]].rename(
+                columns={"cliente": "Cliente", "resultado": "Resultado Operacional Parcial (R$)"}
+            )
+            st.bar_chart(df_chart_cli_bi.set_index("Cliente"), color="#0D263C")
+        else:
+            st.info("Sem viagens filtradas para exibir o ranking por cliente.")
+
+    if ranking_cli_lista:
+        st.markdown('<div class="sec-subtitle">Resumo Executivo por Cliente</div>', unsafe_allow_html=True)
+        df_tabela_cli = pd.DataFrame(
+            [
+                {
+                    "Cliente": r["cliente"],
+                    "Viagens": r["viagens"],
+                    "Receita Total": r["receita_fmt"],
+                    "Recebido de Fato": r["recebido_fmt"],
+                    "Despesas dos Fretes": r["despesa_fmt"],
+                    "Resultado Operacional Parcial": r["resultado_fmt"],
+                    "Margem (%)": r["margem_fmt"],
+                }
+                for r in ranking_cli_lista
+            ]
+        )
+        st.dataframe(df_tabela_cli, width="stretch", hide_index=True)
+
+    st.markdown('<div class="sec-subtitle">Exportação Executiva Consolidada</div>', unsafe_allow_html=True)
+    resumo_pdf_bi = {
+        "filtro_desc": filtros.descricao,
+        "emissao": hoje,
+        "cancelamentos": nota_cancelados,
+        "qtd_viagens": len(vg_bi_filtradas),
+        "km_total_fmt": km_global_fmt,
+        "receita_fmt": fmt_brl(rec_global),
+        "despesa_fmt": fmt_brl(desp_global),
+        "resultado_fmt": fmt_brl(res_global),
+        "recebido_fmt": fmt_brl(recebimentos_global),
+        "saldo_fmt": fmt_brl(saldo_global) if saldo_global_confiavel else "Conferir legado",
+        "margem_fmt": f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável",
+    }
+    pdf_bi_bytes = gerar_pdf_relatorio_consolidado(
+        resumo_pdf_bi, ranking_cli_lista, desp_cat_lista
+    )
+
+    st.caption("O PDF e o Excel usam os filtros acima. Os valores incluem as movimentações "
+               "dos fretes selecionados em qualquer data. A agenda usa o vencimento de cada parcela.")
+    eb1, eb2 = st.columns(2)
+    with eb1:
+        st.download_button(
+            "PDF da seleção", data=pdf_bi_bytes,
+            file_name=f"FAEG_Painel_{hoje:%Y%m%d}.pdf", mime="application/pdf",
+            width="stretch", key="dl_pdf_consolidado_bi", on_click="ignore",
+        )
+    with eb2:
+        baixar_selecao(vg_bi_filtradas, desps_bi_filtradas, filtros.descricao, "Painel")

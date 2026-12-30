@@ -93,7 +93,7 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
         ]
     )
 
-    df_desp = pd.DataFrame(desp_detalhadas)
+    df_desp = pd.DataFrame(desp_detalhadas).drop(columns=["_id_viagem"], errors="ignore")
     df_mot = pd.DataFrame(motoristas)
     df_vei = pd.DataFrame(veiculos)
     df_cli = pd.DataFrame(clientes)
@@ -532,7 +532,7 @@ def gerar_pdf_relatorio(dados_resumo, despesas_lista):
                 text(40, 49 + 11 * pos, linha, size=8, r=0.671, g=0.808, b=0.882)
         else:
             text(40, 54, "Demonstrativo operacional e financeiro da viagem", size=10, r=0.671, g=0.808, b=0.882)
-            text(440, 54, f"Emissão: {date.today():%d/%m/%Y}", size=9, r=0.914, g=0.914, b=0.914)
+            text(440, 54, f"Emissão: {dados_resumo.get('emissao', date.today()):%d/%m/%Y}", size=9, r=0.914, g=0.914, b=0.914)
         return 98
 
     def secao(y, titulo):
@@ -636,7 +636,8 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
     selecao, separador, cliente = descricao.partition(" | Cliente: ")
     operacao, divisao, financeiro = selecao.partition(" | Financeiro: ")
     if divisao and len(selecao) > 64:
-        linhas_filtro = [operacao, "Financeiro: " + financeiro]
+        linhas_filtro = wrap(operacao, width=64, break_on_hyphens=False)
+        linhas_filtro += wrap("Financeiro: " + financeiro, width=64, break_on_hyphens=False)
     else:
         linhas_filtro = wrap(selecao, width=64, break_on_hyphens=False)
     if separador:
@@ -650,7 +651,7 @@ def gerar_pdf_relatorio_consolidado(resumo_geral, ranking_clientes, despesas_cat
         rect(0, 0, 595, altura, 0.051, 0.149, 0.235)
         rect(0, altura, 595, 4, 0.953, 0.302, 0.145)
         text(40, 27, "FAEG - RELATÓRIO EXECUTIVO CONSOLIDADO", size=14, bold=True, r=1, g=1, b=1)
-        text(445, 27, f"Emissão: {date.today():%d/%m/%Y}", size=9, r=0.914, g=0.914, b=0.914)
+        text(445, 27, f"Emissão: {resumo_geral.get('emissao', date.today()):%d/%m/%Y}", size=9, r=0.914, g=0.914, b=0.914)
         for i, linha in enumerate(linhas_filtro):
             text(40, 46 + 12 * i, linha, size=8, r=0.804, g=0.875, b=0.937)
         return altura + 19

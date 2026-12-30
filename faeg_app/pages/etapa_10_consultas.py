@@ -2,32 +2,20 @@
 import pandas as pd
 import streamlit as st
 
-from database.fechamento_ciclos import consolidar_ciclos
 from faeg_app.core import (
     OPCOES_ORIGEM_FRETE,
     OPCOES_SITUACAO_OPERACAO,
     _abrir_viagem_para_edicao,
-    carregar_alertas_despesas_cruzadas,
-    carregar_historico_atribuicoes_veiculo,
-    carregar_todas_despesas_ciclo,
-    carregar_todas_despesas_veiculo,
     carregar_todas_viagens_consulta,
-    carregar_todos_abastecimentos,
-    carregar_todos_recebimentos,
     exibir_indicadores,
     fmt_brl,
     render_navegacao_rodape,
 )
-from faeg_app.reporting import gerar_excel_base_completa
+from faeg_app.relatorios_ui import baixar_selecao, escolher_periodo, hoje_local
 
 
 def render(ctx):
     MENU_ITENS = ctx.menu_itens
-    clientes_db = ctx.clientes_db
-    fornecedores_db = ctx.fornecedores_db
-    locais_db = ctx.locais_db
-    motoristas_db = ctx.motoristas_db
-    veiculos_db = ctx.veiculos_db
 
     st.markdown(
         """
@@ -69,7 +57,12 @@ def render(ctx):
             key="consulta_origem",
         )
 
-    filtradas = todas_viagens
+    periodo = escolher_periodo("consulta", hoje_local())
+    if periodo is None:
+        render_navegacao_rodape(9, MENU_ITENS)
+        return
+    st.caption(periodo.descricao)
+    filtradas = [v for v in todas_viagens if periodo.inclui(v)]
     if termo_busca.strip():
         tb = termo_busca.strip().lower()
         filtradas = [
@@ -88,7 +81,7 @@ def render(ctx):
         filtradas = [v for v in filtradas if v["tipo_viagem"] == filtro_tipo_vg]
     if filtro_situacao != "Todas":
         filtradas = [v for v in filtradas if v["status"] == filtro_situacao]
-    filtro_financeiro = st.selectbox("Situação financeira", ["Todas"] + sorted({v.get("financeiro", "Sem recebimento") for v in filtradas}), key="consulta_financeiro")
+    filtro_financeiro = st.selectbox("Situação financeira", ["Todas"] + sorted({v.get("financeiro", "Sem recebimento") for v in todas_viagens}), key="consulta_financeiro")
     if filtro_financeiro != "Todas":
         filtradas = [v for v in filtradas if v.get("financeiro") == filtro_financeiro]
     if filtro_origem != "Todas":
@@ -140,12 +133,14 @@ def render(ctx):
                     "Saída de Coleta": v.get("saida_coleta", "-"),
                     "Situação operacional": v["status"],
                     "Motivo do cancelamento": v.get("motivo_cancelamento") or "-",
-                "Situação financeira": v.get("financeiro"),
+                    "Situação financeira": v.get("financeiro"),
                     "Tipo": v["tipo_viagem"],
                     "Ciclo": v["ciclo"],
                     "Cliente": v["cliente"],
                     "ID do cliente": v["id_cliente"],
                     "Data da operação": v.get("data_operacao"),
+                    "Data da coleta": v.get("data_coleta"),
+                    "Data da entrega": v.get("data_entrega"),
                     "Conferência cadastral": v["alerta_historico"] or "-",
                     "Justificativa": v.get("justificativa_semelhanca") or "-",
                     "Motorista": v["motorista"],
@@ -190,27 +185,11 @@ def render(ctx):
                 args=(vg_escolhida_abrir, "1. Frota FAEG"),
             )
         with ac3:
-            xlsx_cons = gerar_excel_base_completa(
-                todas_viagens, desp_detalhadas, motoristas_db, veiculos_db, clientes_db, locais_db, fornecedores_db,
-                abastecimentos=carregar_todos_abastecimentos(),
-                fechamentos_ciclos=consolidar_ciclos(todas_viagens, carregar_todas_despesas_ciclo()),
-                recebimentos=carregar_todos_recebimentos(),
-                despesas_ciclo=carregar_todas_despesas_ciclo(),
-                despesas_veiculo=carregar_todas_despesas_veiculo(),
-                atribuicoes_veiculo=carregar_historico_atribuicoes_veiculo(),
-                alertas_despesas=carregar_alertas_despesas_cruzadas(),
-            )
-            st.download_button(
-                "Exportar base completa (.xlsx)",
-                data=xlsx_cons,
-                file_name="Base_Completa_FAEG.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                width="stretch",
-            )
-        st.caption(
-            "Os filtros acima alteram apenas a consulta na tela. "
-            "A exportação é da base completa, com fretes, despesas e fechamentos "
-            "do mesmo conjunto de registros, inclusive a aba Conferencia_Financeira."
-        )
+            descricao = (f"{periodo.descricao} | Tipo: {filtro_tipo_vg} | Situação: {filtro_situacao} | "
+                         f"Financeiro: {filtro_financeiro} | Origem: {filtro_origem} | "
+                         f"Busca: {termo_busca.strip() or 'Todas'}")
+            baixar_selecao(filtradas, desp_detalhadas, descricao, "Consultas")
+        st.caption("O Excel inclui apenas os fretes filtrados e suas movimentações. "
+                   "A base completa fica na exportação separada da etapa 9.")
 
     render_navegacao_rodape(9, MENU_ITENS)
