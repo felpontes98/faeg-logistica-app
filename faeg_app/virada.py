@@ -6,6 +6,8 @@ from threading import Lock
 import streamlit as st
 from sqlalchemy import event
 
+# A migração será manual. Nenhum horário ou Secret pode reativar a virada.
+VIRADA_AUTOMATICA = False
 BRASILIA = timezone(timedelta(hours=-3))
 PAUSA = datetime(2026, 12, 31, 18, tzinfo=BRASILIA)
 ABERTURA = datetime(2027, 1, 1, 0, 5, tzinfo=BRASILIA)
@@ -18,14 +20,14 @@ def agora():
 
 
 def fase(hora):
-    if hora < PAUSA:
+    if not VIRADA_AUTOMATICA or hora < PAUSA:
         return "origem"
     return "manutencao" if hora < ABERTURA else "producao"
 
 
 def conferir_destino(conexao, preparo):
     """A conferência final atesta a carga inicial. Não exigir base vazia após o primeiro uso."""
-    if not preparo or not re.fullmatch("[0-9a-f]{64}", preparo.get("backup_sha256", "")):
+    if not VIRADA_AUTOMATICA or not preparo or not re.fullmatch("[0-9a-f]{64}", preparo.get("backup_sha256", "")):
         return False
     url = conexao.engine.url
     if (url.get_backend_name() != "postgresql" or not url.host
@@ -43,7 +45,16 @@ def conferir_destino(conexao, preparo):
             and fase(relogio) == fase(agora()))
 
 
+def _origem_atual(url):
+    return (url.get_backend_name() == "postgresql" and url.database == "neondb"
+            and "virada_2027" not in st.secrets)
+
+
 def _proteger_gravacao(sessao):
+    if not VIRADA_AUTOMATICA:
+        if _origem_atual(sessao.get_bind().url):
+            return
+        raise RuntimeError("Operação bloqueada. Confira a conexão da base atual.")
     # Uma aba pode ter iniciado a execução antes do bloqueio. Verificar de novo
     # na transação de escrita, inclusive quando o Streamlit executa um callback.
     hora = agora()
@@ -111,11 +122,22 @@ def exigir_liberacao(provedor):
     estado = st.session_state
     if estado.get("_periodo_faeg") != periodo:
         # Descartar seleções e formulários da base anterior, inclusive em abas antigas.
-        if periodo != "origem":
+        if periodo != "origem" or estado.get("_periodo_faeg") in ("manutencao", "producao"):
             conta = estado["_conta_faeg"]
             estado.clear()
             estado["_conta_faeg"] = conta
         estado["_periodo_faeg"] = periodo
+
+    if not VIRADA_AUTOMATICA:
+        try:
+            from database.connection import SessionLocal, engine
+            _instalar_protecao(SessionLocal)
+            if _origem_atual(engine.url):
+                return
+        except Exception:
+            pass  # Não exibir detalhes de conexão na interface.
+        st.error("Acesso bloqueado. Confira a configuração da base atual.")
+        st.stop()
 
     pronta = False
     try:

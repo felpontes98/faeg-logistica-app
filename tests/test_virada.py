@@ -15,6 +15,12 @@ URL = make_url("postgresql+psycopg://teste_app_producao_2027@db.example.invalid/
 PREPARO = dict(servidor=URL.host, banco=URL.database, usuario=URL.username, backup_sha256="a" * 64)
 
 
+@pytest.fixture(autouse=True)
+def simular_calendario_anterior(monkeypatch):
+    """Preserva a cobertura do fluxo antigo. O modo padrão é testado em test_origem_manual."""
+    monkeypatch.setattr(v, "VIRADA_AUTOMATICA", True)
+
+
 def conexao(hora):
     con = MagicMock()
     con.engine.url = URL
