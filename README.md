@@ -14,6 +14,16 @@ Abra o mesmo endereço no navegador ou use o [aplicativo Android](android/README
 
 O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa retomar. Após uma queda de conexão, confira se o registro já foi gravado antes de repetir a ação.
 
+## Painel e recuperação da ficha
+
+O painel inicial mostra coletas e entregas de hoje e pendências de datas anteriores, viagens em transporte e valores em aberto. Use **Atualizar painel** para consultar alterações feitas por outro operador. As 11 etapas continuam no menu lateral.
+
+A opção **Recuperação automática** começa ligada em cada sessão da produção liberada. No ambiente histórico da virada, as cópias ficam pausadas para preservar a conferência. A recuperação guarda as alterações da ficha de viagem recebidas pelo servidor, inclusive saídas e despesas provisórias já adicionadas. Aguarde a confirmação na lateral antes de fechar a aba. Texto ainda em digitação, cadastros, anexos e operações de recebimento ficam de fora. Desligar a opção pausa novas cópias.
+
+Em uma viagem nova, os números da viagem e do frete são provisórios até o primeiro salvamento. Use os identificadores confirmados na consulta da viagem salva.
+
+Ao voltar com a mesma conta, confira a prévia e escolha **Retomar e revisar**. Só a aba que assumiu a última revisão pode continuar a cópia. Gravar um rascunho manual ou a viagem consome a respectiva cópia. Ela expira após sete dias sem alteração e é removida na próxima gravação automática da conta. É possível descartá-la antes, com confirmação no painel.
+
 ## Como o sistema acompanha uma viagem
 
 - **Fretes e ciclos.** Cada frete recebe um código interno `V` e uma identificação comercial `FV`. Vários fretes podem compartilhar uma saída do mesmo ciclo. O fechamento contabiliza uma única vez a distância percorrida e as despesas compartilhadas.
@@ -57,11 +67,11 @@ As saídas e os odômetros são registrados na **etapa 2**. A **etapa 8** usa es
 | Relatórios | PDF e Excel |
 | Testes | pytest e GitHub Actions |
 
-A aplicação possui 11 módulos de interface em [`faeg_app/pages/`](faeg_app/pages/), serviços compartilhados em [`faeg_app/`](faeg_app/), componentes de operação em [`views/`](views/) e regras de persistência em [`database/`](database/). O modelo de dados contém **20 tabelas ORM**.
+A aplicação possui 11 módulos de interface em [`faeg_app/pages/`](faeg_app/pages/), serviços compartilhados em [`faeg_app/`](faeg_app/), componentes de operação em [`views/`](views/) e regras de persistência em [`database/`](database/). O modelo de dados contém **22 tabelas ORM**.
 
 ## Instalação local
 
-Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 20 tabelas e conferir as [migrações V018 e V019](docs/V018_plano.md). A aplicação interrompe o carregamento se a estrutura for incompatível.
+Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 22 tabelas e conferir as migrações da [V018](docs/V018_plano.md) à [V023](docs/V023_copias_preenchimento.sql). A aplicação interrompe o carregamento se a estrutura for incompatível.
 
 No Windows, abra o PowerShell na raiz do projeto.
 

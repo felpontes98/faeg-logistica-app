@@ -800,6 +800,10 @@ def carregar_todas_viagens_consulta():
                     "origem_frete": fin.forma_contratacao if fin else "-",
                     "data_coleta": vg.data_coleta,
                     "data_entrega": vg.data_entrega,
+                    "hora_prevista_coleta": vg.hora_planejada_coleta,
+                    "hora_prevista_entrega": vg.hora_planejada_entrega,
+                    "coletado": vg.hora_real_coleta is not None,
+                    "entregue": vg.hora_real_entrega is not None,
                     "cliente": cli.razao_social if cli else "-",
                     "id_cliente": cli.id_cliente if cli else None,
                     "data_operacao": vg.data_operacao,
@@ -953,7 +957,8 @@ def memorizar_ficha(estado):
 
 
 def ha_edicao(estado):
-    return bool(estado.get("edicao_despesa")) or _conteudo_ficha(estado) != estado.get("_ficha_guardada")
+    return (bool(estado.get("_recuperada") or estado.get("edicao_despesa"))
+            or _conteudo_ficha(estado) != estado.get("_ficha_guardada"))
 
 
 def _abrir_viagem_para_edicao(id_v, destino_aba):
@@ -978,6 +983,8 @@ def resolver_troca(acao):
             return
     elif acao != "descartar":
         return
+    if acao == "descartar" and estado.get("_copia"):
+        estado["_excluir_ao_trocar"] = estado["_copia"]
     estado.pop("_troca_pendente", None)
     if alvo[0] == "rascunho":
         from faeg_app.rascunhos_ui import retomar_rascunho
@@ -1030,7 +1037,7 @@ def render_navegacao_rodape(idx_atual, menu_itens):
 
 
 def limpar_widgets_viagem():
-    for chave in ("_base_frete", "_base_ciclo", "_base_rascunho", "_conflito_frete", "_rever_novo_frete", "_rever_contrato"):
+    for chave in ("_copia", "_recuperada", "_base_frete", "_base_ciclo", "_base_rascunho", "_conflito_frete", "_rever_novo_frete", "_rever_contrato"):
         st.session_state.pop(chave, None)
     st.session_state.pop("_rec_ativo", None)
     st.session_state.pop("_rec_proposta", None)
@@ -1570,6 +1577,9 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
 
     try:
         with escrita(SessionLocal, st.session_state) as session:
+            # Na mesma transação do frete. Qualquer recusa preserva a cópia.
+            from faeg_app.recuperacao import consumir
+            consumir(session, st.session_state)
             rascunho_id = st.session_state.get("rascunho_ativo_id")
             if not id_viagem_atual and rascunho_id:
                 from database.models import RascunhoViagem
@@ -1725,7 +1735,8 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
                 conferencia.conferir_fechamento(session, vg, form)
                 if rascunho_id:
                     session.delete(salvo)
-                confirmar(session, st.session_state, rascunho_ativo_id=None, _base_rascunho=None,
+                confirmar(session, st.session_state, _copia=None, _recuperada=None,
+                          rascunho_ativo_id=None, _base_rascunho=None,
                           saidas_provisorias=[], viagem_ativa_id=vg.id_viagem,
                           loaded_viagem_id=None, despesas_temp=[])
                 carregar_listas_base.clear()
@@ -1865,7 +1876,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
                     vg.data_operacao = form.get("data_op")
                     conferencia.registrar_referencia(session, vg, cli_id)
                     conferencia.conferir_fechamento(session, vg, form)
-                    confirmar(session, st.session_state, loaded_viagem_id=None)
+                    confirmar(session, st.session_state, loaded_viagem_id=None, _copia=None, _recuperada=None)
                     carregar_listas_base.clear()
                     carregar_despesas_viagem.clear()
                     carregar_todas_viagens_consulta.clear()

@@ -1,6 +1,6 @@
 # Arquitetura do banco de dados
 
-A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas em `database/connection.py`. A estrutura das entidades e a rotina de sincronização estão em [`database/models.py`](../database/models.py). O modelo contém **20 tabelas**.
+A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas em `database/connection.py`. A estrutura das entidades e a rotina de sincronização estão em [`database/models.py`](../database/models.py). O modelo contém **22 tabelas**.
 
 ## Inventário das tabelas
 
@@ -23,6 +23,8 @@ A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas e
 | `veiculos_despesas_atribuicoes` | `id_evento` | Eventos imutáveis de atribuição/estorno com destino, data/hora e justificativa |
 | `abastecimentos` | `id_abastecimento` | Visão operacional de Diesel/ARLA por veículo, criada a partir da **mesma despesa**, com vínculo à despesa de frete/ciclo/veículo, odômetro e cancelamento |
 | `saidas_operacionais` | `id_saida` | Saídas físicas de um ciclo (inclusive individual), com veículo, motorista opcional, datas, três componentes de KM planejado, odômetros e total calculado |
+| `copias_preenchimento` | `codigo` | Cópia individual da ficha, com revisão, titular pseudonimizado e horário UTC. Fica fora dos relatórios |
+| `recebimentos_conjuntos` | `id_conjunto` | Recebimento do contratante associado às parcelas por frete |
 | `rascunhos_viagens` | `id_rascunho` | Formulário parcialmente preenchido, incluindo saídas e despesas provisórias, sem afetar a DRE antes do salvamento definitivo |
 | `trechos_operacionais` | `id_trecho` | Trechos físicos pertencentes a uma saída; usados como KM planejado quando cadastrados |
 | `parametros_consumo_veiculo` | `id_veiculo` (também FK) | km/L e preço/litro referenciais por veículo para estimativa de consumo |
@@ -50,7 +52,7 @@ A receita do ciclo é a soma das negociações individuais dos fretes vinculados
 
 ## Criação e evolução do esquema
 
-A abertura confere as 20 tabelas e as colunas mapeadas. As [migrações manuais V018 e V019](V018_plano.md) incluem a janela de entrega e a execução da coleta em `viagens`. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura.
+A abertura confere as 22 tabelas e as colunas mapeadas. As [migrações manuais V018 e V019](V018_plano.md) incluem a janela de entrega e a execução da coleta em `viagens`. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura.
 
 O comando `python -m database.diagnostico_ciclos` executa o diagnóstico de ciclos com a conexão definida em `DATABASE_URL`. A importação de planilha disponibiliza prévia e conferência; a gravação automática não integra o fluxo regular do MVP.
 

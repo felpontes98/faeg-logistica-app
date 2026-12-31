@@ -50,6 +50,11 @@ verificar_pendencia(st, engine)
 exigir_esquema_compativel()
 aplicar_tema()
 
+from faeg_app.recuperacao_ui import processar_pedido, proteger_ficha
+from faeg_app.painel import exibir_inicio
+
+processar_pedido()
+
 # Dados de referência compartilhados pelas 11 etapas da interface.
 if ("_pedido_coleta" in st.session_state or st.session_state.pop("_reler_cadastros", False)
         or st.session_state.get("loaded_viagem_id") != st.session_state.get("viagem_ativa_id", 0)):
@@ -72,6 +77,11 @@ ctx = PageContext(
 preparar_vinculos(ctx)
 aba_ativa, ctx.prox_cod_sidebar, ctx.menu_itens = render_sidebar(ctx)
 lateral(provedor, conta, vencimento)
+if aba_ativa is None:
+    proteger_ficha()
+    exibir_inicio(ctx)
+    controles_pendencia(st)
+    st.stop()
 render_top_context(ctx)
 
 # Roteamento das 11 etapas na ordem do processo operacional.
@@ -93,5 +103,6 @@ numero = ctx.menu_itens.index(aba_ativa) + 1
 with st.container(border=True, key=f"etapa_frete_{numero}"):
     st.markdown('<div class="main-card-marker"></div>', unsafe_allow_html=True)
     RENDERERS[aba_ativa](ctx)
+proteger_ficha(numero)
 focar_etapa(numero)
 controles_pendencia(st)

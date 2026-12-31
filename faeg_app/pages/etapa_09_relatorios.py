@@ -69,7 +69,8 @@ def render(ctx):
             "Fechamento por ciclo",
             "Conferência financeira",
             "Agenda de recebimentos",
-        ]
+        ],
+        default="Agenda de recebimentos" if st.session_state.get("_abrir_agenda") else None,
     )
 
     # ----------------------------------------------------------------------

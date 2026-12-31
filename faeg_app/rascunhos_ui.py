@@ -30,6 +30,8 @@ def salvar_rascunho_ativo():
     form = ficha_para_rascunho(st.session_state)
     try:
         with escrita(SessionLocal, st.session_state) as db:
+            from faeg_app.recuperacao import consumir
+            consumir(db, st.session_state)
             ativo = st.session_state.get("rascunho_ativo_id")
             if ativo:
                 atual = db.get(RascunhoViagem, int(ativo), with_for_update=True)
@@ -41,7 +43,7 @@ def salvar_rascunho_ativo():
                 saidas=st.session_state.get("saidas_provisorias", []),
                 despesas=st.session_state.get("despesas_temp", []),
             )
-            confirmar(db, st.session_state, rascunho_ativo_id=rid,
+            confirmar(db, st.session_state, rascunho_ativo_id=rid, _copia=None, _recuperada=None,
                       _base_rascunho=versao(db.get(RascunhoViagem, rid)))
         from faeg_app.core import memorizar_ficha
         memorizar_ficha(st.session_state)

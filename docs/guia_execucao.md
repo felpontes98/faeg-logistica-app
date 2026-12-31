@@ -16,7 +16,9 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-O ambiente de validação desta revisão usou Python 3.14, PostgreSQL 18, Streamlit 1.67.0, SQLAlchemy 2.1.8 e psycopg 3.3.9. Prepare o banco de desenvolvimento com as 20 tabelas e as [migrações V018 e V019](V018_plano.md) antes de iniciar. A abertura confere metadados. Uma base vazia precisa de estrutura prévia.
+O ambiente de validação desta revisão usou Python 3.14, PostgreSQL 18, Streamlit 1.67.0, SQLAlchemy 2.1.8 e psycopg 3.3.9. Prepare o banco de desenvolvimento com as 22 tabelas e as migrações da [V018](V018_plano.md) à [V023](V023_copias_preenchimento.sql) antes de iniciar. A abertura confere metadados. Uma base vazia precisa de estrutura prévia.
+
+Na cópia isolada v1.3.7, use uma base descartável. Partindo da V019, confira em ordem [V020](V020_controles_financeiros.sql), [V021](V021_recebimento_conjunto.sql), [V022](V022_conferencia_operacional.sql) e [V023](V023_copias_preenchimento.sql). A V023 cria uma tabela com chave textual e um índice, sem sequência nova. A abertura do app só verifica a estrutura. Não aplicar ao ambiente oficial durante a preparação da virada. Uma implantação futura requer autorização, backup validado e revisão do inventário de tabelas.
 
 A configuração local do banco fica no arquivo `.env`, que não integra o controle de versões. O modelo de configuração está em [`.env.example`](../.env.example).
 

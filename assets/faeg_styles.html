@@ -362,6 +362,24 @@
         overflow-wrap: anywhere;
     }
     .stApp [data-testid="stWidgetLabel"] svg { width: .9rem; height: .9rem; }
+    /* A recuperação fica na barra azul e conserva o tamanho dos itens do menu. */
+    [data-testid="stSidebar"] .st-key-_auto_ativo [data-testid="stWidgetLabel"] p {
+        color: #f0f6fa;
+        font-size: .785rem;
+        font-weight: 600;
+        letter-spacing: normal;
+    }
+    /* O trilho nativo, quando pausado, usa o mesmo azul do fundo. */
+    [data-testid="stSidebar"] .st-key-_auto_ativo label:has(input[role="switch"]:not(:checked)) > span + div {
+        background-color: #607e93;
+    }
+    [data-testid="stSidebar"] .st-key-_auto_ativo label:has(input[role="switch"]:focus-visible) > span + div {
+        outline: 2px solid #ffba9b;
+        outline-offset: 3px;
+    }
+    [data-testid="stSidebar"] .st-key-_auto_ativo [data-testid="stTooltipIcon"] {
+        color: #d8e5ef;
+    }
     [data-testid="InputInstructions"] { display: none; }
     .stApp :is(input, textarea, [role="spinbutton"], [role="combobox"], [data-testid="stSelectbox"] > div, [data-baseweb="select"] > div) {
         font-size: .825rem !important;
@@ -1054,6 +1072,7 @@
     .fa-magnifying-glass-chart { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M18 10a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5 5M7 12l3-4 2 3 2-2'/%3E%3C/svg%3E"); }
     .st-key-menu_operacional_radio [data-testid="stRadioGroup"] > div:nth-child(11),
     .fa-address-book { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4M13 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4M9.5 17q3.5-7 7 0'/%3E%3C/svg%3E"); }
+    .fa-calendar-day { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 4.5h14a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2ZM7.5 2v5m9-5v5M3 10h18M8 15.5l2.5 2.5 5.5-5'/%3E%3C/svg%3E"); }
     .fa-id-card { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M2 4h20v16H2zM8 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 16q3-5 6 0M14 9h4m-4 4h4'/%3E%3C/svg%3E"); }
     .fa-truck-front { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M5 18V5q0-2 2-2h10q2 0 2 2v13H5zM5 11h14M8 15h1m6 0h1M7 18v3m10-3v3'/%3E%3C/svg%3E"); }
     .fa-map-location-dot { --simbolo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round' d='M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M12 6a3 3 0 1 0 0 6a3 3 0 1 0 0-6'/%3E%3C/svg%3E"); }

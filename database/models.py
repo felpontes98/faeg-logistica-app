@@ -443,6 +443,16 @@ class DespesaEdicao(Base):
     atualizado = Column(JSON, nullable=False)
 
 
+class CopiaPreenchimento(Base):
+    """Cópia privada e temporária. Não constitui lançamento nem rascunho compartilhado."""
+    __tablename__ = "copias_preenchimento"
+    codigo = Column(String(32), primary_key=True)
+    titular = Column(String(64), nullable=False, index=True)
+    revisao = Column(Integer, nullable=False)
+    atualizado_em = Column(DateTime, nullable=False)
+    conteudo = Column(Text, nullable=False)
+
+
 class RascunhoViagem(Base):
     """Progresso de preenchimento antes de atender os campos obrigatórios do frete.
 

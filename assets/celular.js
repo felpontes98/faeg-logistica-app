@@ -49,7 +49,7 @@
 
   // A seleção nativa já muda a etapa. Apenas recolher o menu após um toque.
   function escolher(e) {
-    if (e.detail === 0 || !e.target.closest?.(menu + ' [data-testid="stRadioOption"]')) return;
+    if (e.detail === 0 || !e.target.closest?.(menu + ' [data-testid="stRadioOption"], .st-key-inicio_faeg button')) return;
     requestAnimationFrame(() => {
       if (!estreita.matches) return;
       const fechar = document.querySelector('[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button');

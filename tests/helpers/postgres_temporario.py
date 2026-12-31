@@ -50,7 +50,8 @@ def executar():
                       "temporário em loopback. Diretório conferido.", flush=True)
             return pytest.main(["-q", "-p", "no:cacheprovider", "--tb=short",
                                 "tests/test_gravacao.py", "tests/test_controles_financeiros.py", "tests/test_recebimento_conjunto.py",
-                                "tests/test_conferencia_operacional.py", "tests/test_relatorios_p2.py"],
+                                "tests/test_conferencia_operacional.py", "tests/test_relatorios_p2.py",
+                                "tests/test_recuperacao_painel.py"],
                                plugins=[BancoTeste()])
         finally:
             motor.dispose()

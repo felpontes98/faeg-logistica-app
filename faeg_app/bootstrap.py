@@ -1,6 +1,6 @@
 """Conferência de metadados na abertura. Nenhuma migração é executada aqui."""
 import streamlit as st
-from sqlalchemy import JSON, Date, Integer, LargeBinary, Numeric, String, Time, VARCHAR, inspect
+from sqlalchemy import JSON, Date, DateTime, Integer, LargeBinary, Numeric, String, Text, Time, VARCHAR, inspect
 from sqlalchemy.exc import SQLAlchemyError
 
 from database.connection import Base, engine
@@ -11,7 +11,7 @@ JANELA = ("janela_entrega_inicio", "janela_entrega_fim")
 
 
 def conferir_estrutura(inspetor, tabelas):
-    """Conferir os campos e os contratos de V018 a V022 antes de abrir o sistema."""
+    """Conferir os campos e os contratos de V018 a V023 antes de abrir o sistema."""
     if inspetor.dialect.name == "postgresql" and inspetor.default_schema_name != "public":
         return False
     catalogo = inspetor.get_multi_columns(filter_names=list(tabelas))
@@ -28,6 +28,17 @@ def conferir_estrutura(inspetor, tabelas):
                 tipo = coluna["type"]
                 if (not isinstance(tipo, esperado) or not coluna.get("nullable")
                         or coluna.get("default") is not None or getattr(tipo, "length", None) != tamanho):
+                    return False
+        if nome == "copias_preenchimento":
+            if inspetor.get_pk_constraint(nome).get("constrained_columns") != ["codigo"]:
+                return False
+            for chave, esperado, tamanho in (("codigo", VARCHAR, 32), ("titular", VARCHAR, 64),
+                                             ("revisao", Integer, None), ("atualizado_em", DateTime, None),
+                                             ("conteudo", Text, None)):
+                coluna = campos[chave]
+                tipo = coluna["type"]
+                if (coluna.get("nullable") or not isinstance(tipo, esperado)
+                        or getattr(tipo, "length", None) != tamanho or getattr(tipo, "timezone", False)):
                     return False
         if nome == "recebimentos_frete":
             vinculo = campos.get("id_conjunto", {})
@@ -72,7 +83,7 @@ def conferir_estrutura(inspetor, tabelas):
 def _verificar():
     # Só armazenar sucesso. Uma falha deve poder ser reavaliada na próxima tentativa.
     if not conferir_estrutura(inspect(engine), Base.metadata.tables):
-        raise ValueError("Estrutura incompatível com V018 a V022")
+        raise ValueError("Estrutura incompatível com V018 a V023")
     return True
 
 
@@ -80,6 +91,6 @@ def exigir_esquema_compativel():
     try:
         _verificar()
     except (SQLAlchemyError, ValueError, NotImplementedError):
-        st.error("Não foi possível confirmar a estrutura V018 a V022. Confira o ambiente e as migrações "
+        st.error("Não foi possível confirmar a estrutura V018 a V023. Confira o ambiente e as migrações "
                  "antes de abrir os fretes.")
         st.stop()

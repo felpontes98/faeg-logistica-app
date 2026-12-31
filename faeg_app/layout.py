@@ -40,18 +40,27 @@ def render_sidebar(ctx):
 
         prox_cod_sidebar = calcular_proximo_codigo_viagem(viagens_db)
         cod_ativo_sidebar = get_campo("id_viagem_label", prox_cod_sidebar)
+        from faeg_app.core import _mudar_aba_callback, ha_edicao
         tag_modo_sidebar = "Nova viagem" if viagem_sel_id == 0 else "Viagem em edição"
+        if not st.session_state.get("menu_operacional_radio") and not viagem_sel_id:
+            if st.session_state.get("rascunho_ativo_id") or ha_edicao(st.session_state):
+                tag_modo_sidebar = "Ficha em andamento"
+            else:
+                tag_modo_sidebar, cod_ativo_sidebar = "Painel inicial", ""
 
         st.markdown(
             f"""
         <div class="sidebar-active-trip-card">
-            <div class="sidebar-active-trip-tag">{tag_modo_sidebar}</div>
+            <div class="sidebar-active-trip-tag">{tag_modo_sidebar}{'<br><small>Código provisório</small>' if cod_ativo_sidebar and not viagem_sel_id else ''}</div>
             <div class="sidebar-active-trip-code">{escape(str(cod_ativo_sidebar))}</div>
         </div>
         """,
             unsafe_allow_html=True,
         )
 
+        if st.session_state.get("menu_operacional_radio"):
+            st.button("Painel inicial", key="inicio_faeg", width="stretch",
+                      on_click=_mudar_aba_callback, args=(None,))
         if viagem_sel_id != 0:
             st.button(
                 "＋ Iniciar nova viagem",
@@ -75,7 +84,7 @@ def render_sidebar(ctx):
         ]
         aba_ativa = st.radio(
             "Menu Operacional",
-            MENU_ITENS,
+            MENU_ITENS, index=None,
             key="menu_operacional_radio",
             label_visibility="collapsed",
         )
@@ -86,6 +95,14 @@ def render_sidebar(ctx):
         from faeg_app.conferencia_ui import confirmar_troca
         if aba_ativa != MENU_ITENS[9]:
             confirmar_troca()
+        if aba_ativa != MENU_ITENS[8]:
+            st.session_state.pop("_abrir_agenda", None)
+        from faeg_app.recuperacao_ui import preferencias
+        preferencias()
+        if not aba_ativa:
+            from faeg_app.versao import identificacao
+            st.caption(identificacao())
+            return None, prox_cod_sidebar, MENU_ITENS
         controles_rascunho(viagem_sel_id)
 
         form = st.session_state["form_data"]
@@ -107,6 +124,8 @@ def render_sidebar(ctx):
         if viagem_sel_id and st.session_state.get("_conflito_frete"):
             st.caption("Sua edição continua na tela. Copie o que deseja manter antes de reabrir.")
             if st.button("Descartar minha edição e reabrir o frete", key="recuperar_frete"):
+                if st.session_state.get("_copia"):
+                    st.session_state["_excluir_ao_trocar"] = st.session_state["_copia"]
                 st.session_state["loaded_viagem_id"] = None
                 st.rerun()
         revisao = st.session_state.get("_rever_contrato")
@@ -171,7 +190,7 @@ def render_top_context(ctx):
         f"""
     <div class="top-context-bar">
         <div class="ctx-item">
-            <span class="ctx-label">Viagem</span>
+            <span class="ctx-label">{'Viagem' if viagem_sel_id else 'Viagem provisória'}</span>
             <span class="ctx-val">{escape(str(id_label_ctx))}</span>
         </div>
         <div class="ctx-item">
