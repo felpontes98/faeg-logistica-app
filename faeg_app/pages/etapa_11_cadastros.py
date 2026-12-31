@@ -39,6 +39,7 @@ def render(ctx, *, consultar_cep=None):
     clientes_db = ctx.clientes_db
     fornecedores_db = ctx.fornecedores_db
     locais_db = ctx.locais_db
+    from faeg_app.modelos_frete import revisar_local
     motoristas_db = ctx.motoristas_db
     veiculos_db = ctx.veiculos_db
 
@@ -171,7 +172,7 @@ def render(ctx, *, consultar_cep=None):
                                             vinculo=m_vinc,
                                         )
                                     )
-                                confirmar(db, st.session_state)
+                                confirmar(db, st.session_state, operacao="motorista")
                             st.session_state["edit_mot_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_mot"] = st.session_state.get("versao_cad_mot", 0) + 1
@@ -234,7 +235,7 @@ def render(ctx, *, consultar_cep=None):
                                         obj = ficha_atual(db, Motorista, mid, st.session_state.get("_excluir_mot"))
                                         if obj:
                                             db.delete(obj)
-                                            confirmar(db, st.session_state)
+                                            confirmar(db, st.session_state, operacao="excluir_motorista")
                                     st.session_state["confirm_dl_mot"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Motorista excluído!", icon="🗑️")
@@ -354,7 +355,7 @@ def render(ctx, *, consultar_cep=None):
                                             capacidade_volume_m3=to_float(v_cap_m3, 0.0),
                                         )
                                     )
-                                confirmar(db, st.session_state)
+                                confirmar(db, st.session_state, operacao="veiculo")
                             st.session_state["edit_vei_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_vei"] = st.session_state.get("versao_cad_vei", 0) + 1
@@ -416,7 +417,7 @@ def render(ctx, *, consultar_cep=None):
                                         obj = ficha_atual(db, Veiculo, vid, st.session_state.get("_excluir_vei"))
                                         if obj:
                                             db.delete(obj)
-                                            confirmar(db, st.session_state)
+                                            confirmar(db, st.session_state, operacao="excluir_veiculo")
                                     st.session_state["confirm_dl_vei"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Veículo excluído!", icon="🗑️")
@@ -555,7 +556,7 @@ def render(ctx, *, consultar_cep=None):
                                             uf=c_uf.strip().upper(),
                                         )
                                     )
-                                confirmar(db, st.session_state)
+                                confirmar(db, st.session_state, operacao="cliente")
                             st.session_state["edit_cli_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_cli"] = st.session_state.get("versao_cad_cli", 0) + 1
@@ -619,7 +620,7 @@ def render(ctx, *, consultar_cep=None):
                                         obj = ficha_atual(db, Cliente, cid, st.session_state.get("_excluir_cli"))
                                         if obj:
                                             db.delete(obj)
-                                            confirmar(db, st.session_state)
+                                            confirmar(db, st.session_state, operacao="excluir_cliente")
                                     st.session_state["confirm_dl_cli"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Cliente excluído!", icon="🗑️")
@@ -654,7 +655,7 @@ def render(ctx, *, consultar_cep=None):
             cli_vinc_ops = {0: "Nenhum (Local Geral / Independente)"}
             for c in clientes_db:
                 ft = f" ({c['nome_fantasia']})" if c.get("nome_fantasia") else ""
-                cli_vinc_ops[c["id_cliente"]] = f"{c['razao_social']}{ft}"
+                cli_vinc_ops[c["id_cliente"]] = f"#{c['id_cliente']} · {c['razao_social']}{ft}"
 
             idx_cli_vinc = (
                 list(cli_vinc_ops.keys()).index(loc_edit_obj["id_cliente"])
@@ -766,7 +767,7 @@ def render(ctx, *, consultar_cep=None):
                                     restricao_horario=restricao_final,
                                 )
                             )
-                        confirmar(db, st.session_state)
+                        confirmar(db, st.session_state, operacao="local")
                     st.session_state["edit_loc_id"] = None
                     for wk in list(st.session_state.keys()):
                         if wk.startswith("cad_loc_"):
@@ -783,6 +784,13 @@ def render(ctx, *, consultar_cep=None):
 
             if locais_db:
                 with st.expander(f"Gerenciar Locais ({len(locais_db)})", expanded=True):
+                    revisar = [l for l in locais_db if revisar_local(l)]
+                    if revisar:
+                        st.caption(f"{len(revisar)} locais com dados de acesso a conferir.")
+                        if st.checkbox("Mostrar pendências dos locais", key="cad_revisar_locais"):
+                            for local in revisar:
+                                st.text(f"#{local['id_local']} · {local['nome_local']} · " +
+                                        ", ".join(revisar_local(local)))
                     for l in locais_db:
                         lid = l["id_local"]
                         ll_1, ll_2, ll_3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
@@ -790,7 +798,7 @@ def render(ctx, *, consultar_cep=None):
                         cli_l = cli_map_cad.get(l.get("id_cliente"))
                         cli_tag = f" [Cli: {cli_l['razao_social']}]" if cli_l else ""
                         ll_1.markdown(
-                            f"**{escape(str(l['nome_local']))}**{escape(str(cid_l_txt))} <span style='color:#64748B;font-size:0.78rem;'>| {escape(str(l.get('restricao_horario') or 'Sem restrição'))}{escape(str(cli_tag))}</span>",
+                            f"**#{l['id_local']} · {escape(str(l['nome_local']))}**{escape(str(cid_l_txt))} <span style='color:#64748B;font-size:0.78rem;'>| {escape(str(l.get('restricao_horario') or 'Sem restrição'))}{escape(str(cli_tag))}</span>",
                             unsafe_allow_html=True,
                         )
                         if ll_2.button("Editar", key=f"ed_l_{lid}", width="stretch"):
@@ -830,7 +838,7 @@ def render(ctx, *, consultar_cep=None):
                                         obj = ficha_atual(db, Local, lid, st.session_state.get("_excluir_loc"))
                                         if obj:
                                             db.delete(obj)
-                                            confirmar(db, st.session_state)
+                                            confirmar(db, st.session_state, operacao="excluir_local")
                                     st.session_state["confirm_dl_loc"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Local excluído!", icon="🗑️")
@@ -940,7 +948,7 @@ def render(ctx, *, consultar_cep=None):
                                             uf=f_uf.strip().upper(),
                                         )
                                     )
-                                confirmar(db, st.session_state)
+                                confirmar(db, st.session_state, operacao="fornecedor")
                             st.session_state["edit_forn_id"] = None
                             carregar_listas_base.clear()
                             st.session_state["versao_cad_forn"] = st.session_state.get("versao_cad_forn", 0) + 1
@@ -1003,7 +1011,7 @@ def render(ctx, *, consultar_cep=None):
                                         obj = ficha_atual(db, Fornecedor, fid, st.session_state.get("_excluir_forn"))
                                         if obj:
                                             db.delete(obj)
-                                            confirmar(db, st.session_state)
+                                            confirmar(db, st.session_state, operacao="excluir_fornecedor")
                                     st.session_state["confirm_dl_forn"] = None
                                     carregar_listas_base.clear()
                                     st.toast("Fornecedor excluído!", icon="🗑️")

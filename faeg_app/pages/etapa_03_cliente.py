@@ -27,7 +27,7 @@ def render(ctx):
 
     cli_ops = {0: "Selecione um cliente..."}
     for c in clientes_db:
-        cli_ops[c["id_cliente"]] = formatar_rotulo_cliente(c)
+        cli_ops[c["id_cliente"]] = f"#{c['id_cliente']} · {formatar_rotulo_cliente(c)}"
 
     cli_atual = get_campo("cli_id", 0)
     idx_cli = list(cli_ops.keys()).index(cli_atual) if cli_atual in cli_ops else 0

@@ -64,6 +64,7 @@ def retirar_coleta(form, *, revisar):
 def trocar_cliente(form, cliente):
     if cliente != form.get("cli_id"):
         retirar_coleta(form, revisar=True)
+        form.pop("_modelo_coleta", None)
         form["cli_id"] = cliente
 
 
@@ -83,6 +84,7 @@ def registrar_coleta(form, local, *, unica=False, salva=False):
         # Uma viagem salva não tem metadados que comprovem preenchimento automático.
         rotas.editar(form, rotas.ORIGEM, form[rotas.ORIGEM])
     atualizar_local(form, rotas.ORIGEM, local)
+    form.pop("_modelo_coleta", None)
     form["_aceite_coleta"] = {
         "cliente": form.get("cli_id"), "local": versao(local), "unica": unica,
     }

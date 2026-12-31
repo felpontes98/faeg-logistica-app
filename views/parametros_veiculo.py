@@ -49,6 +49,7 @@ def render_parametros_consumo(veiculos):
                     db.add(obj)
                 obj.km_por_litro = media
                 obj.preco_litro_referencia = preco
-                confirmar(db, st.session_state, _base_consumo=None)
+                confirmar(db, st.session_state, operacao="consumo", referencia=selecionado,
+                          _base_consumo=None)
             st.toast("Parâmetros do veículo atualizados.", icon="✅")
             st.rerun()

@@ -1,6 +1,6 @@
 """Formulário de registro e edição dos lançamentos da Etapa 7."""
 
-from datetime import date
+from faeg_app.horario import hoje_local
 from uuid import uuid4
 
 import streamlit as st
@@ -143,7 +143,7 @@ def _campos(padrao, prefixo, versao, fornecedores, veiculos, veiculo_fixo):
                                  placeholder="Selecione a placa abastecida",
                                  format_func=veiculos.get, key=f"{prefixo}_veiculo_abast_ciclo_{preferido}_{versao}")
     data = st.date_input("Data do abastecimento" if combustivel else "Data da despesa",
-                         value=padrao.get("data_despesa") if padrao else date.today(), format="DD/MM/YYYY",
+                         value=padrao.get("data_despesa") if padrao else hoje_local(), format="DD/MM/YYYY",
                          key=f"{prefixo}_data_unica")
     qtd, preco, total = valores_despesa(qtd, preco, combustivel, padrao)
     st.markdown(f"**Total do lançamento · {fmt_brl(total)}**")
@@ -230,7 +230,8 @@ def render_formulario_despesa(ctx, ciclos, veiculos):
                     editar_despesa(db, edicao["tipo"], edicao["id"], edicao["anterior"], dados, confirmados)
                 else:
                     registrar_despesa(db, tipo, titular, dados, confirmados)
-                confirmar(db, st.session_state, edicao_despesa=None, versao_campos_despesa=versao + 1)
+                confirmar(db, st.session_state, operacao="despesa",
+                          edicao_despesa=None, versao_campos_despesa=versao + 1)
     except ValueError as exc:
         st.warning(str(exc))
         return

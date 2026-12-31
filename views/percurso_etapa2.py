@@ -3,7 +3,7 @@
 Nunca soma KM de fretes; uma saída pertence à operação física, independentemente
 quantos serviços comerciais compartilhem o veículo e o percurso.
 """
-from datetime import date
+from faeg_app.horario import hoje_local
 from uuid import uuid4
 
 import streamlit as st
@@ -154,7 +154,8 @@ def render_percurso(ctx):
         choices = [("nova", None, "➕ Adicionar outra saída operacional")]
         for i, s in enumerate(saidas):
             codigo = str(s.get("id") or i)
-            choices.append((codigo, i, f'Saída {i + 1:02d} — {s.get("descricao") or "Sem descrição"}'))
+            origem = f" · #{codigo}" if s["id"] in ids_salvos else " · provisória"
+            choices.append((codigo, i, f'Saída {i + 1:02d}{origem} — {s.get("descricao") or "Sem descrição"}'))
         seletor = f"faeg_percurso_selec_{cid or 'rascunho'}"
         labels = {c[0]: c[2] for c in choices}
         atual_keys = [c[0] for c in choices]
@@ -199,14 +200,23 @@ def render_percurso(ctx):
             mid = b.selectbox("MOTORISTA", mot_ids, index=mot_ids.index(mot_default),
                 format_func=lambda m: next((x["nome_completo"] for x in ctx.motoristas_db if x["id_motorista"] == m), "Não informado") if m else "Não informado")
             d1,d2 = st.columns(2)
-            data_inicio = d1.date_input("DATA DE SAÍDA DA BASE", value=entry["data_inicio"] if entry and entry.get("data_inicio") else get_campo("data_op", date.today()), format="DD/MM/YYYY")
+            data_inicio = d1.date_input("DATA DE SAÍDA DA BASE", value=entry["data_inicio"] if entry and entry.get("data_inicio") else get_campo("data_op", hoje_local()), format="DD/MM/YYYY")
             data_fim = d2.date_input("DATA DE CHEGADA À BASE", value=entry["data_fim"] if entry else None, format="DD/MM/YYYY")
             st.caption("Planejamento da saída: informe somente os trechos que realmente serão percorridos.")
+            from faeg_app.simulador_ui import preparar_km, solicitar_km
+            plano = preparar_km(ctx, prefix, vid, mid, data_inicio, not saidas and not entry)
             x,y,z = st.columns(3)
             bloqueado = bool(entry and entry.get("tem_trechos_legados"))
-            km_coletas = x.number_input("KM saída / entre coletas", min_value=0., step=1., format="%.2f", value=_as_float(entry.get("km_saida_coletas")) if entry else 0., disabled=bloqueado)
-            km_rota = y.number_input("KM rota principal", min_value=0., step=1., format="%.2f", value=_as_float(entry.get("km_rota_principal")) if entry else 0., disabled=bloqueado)
-            km_retorno = z.number_input("KM retorno à base", min_value=0., step=1., format="%.2f", value=_as_float(entry.get("km_retorno_base")) if entry else 0., disabled=bloqueado)
+            def km(coluna, campo, rotulo, sufixo):
+                chave = "w_" + prefix + sufixo
+                if chave not in st.session_state:
+                    st.session_state[chave] = _as_float(entry.get(campo)) if entry else 0.
+                return coluna.number_input(rotulo, min_value=0., step=1., format="%.2f",
+                                           disabled=bloqueado, key=chave)
+
+            km_coletas = km(x, "km_saida_coletas", "KM saída / entre coletas", "_coletas")
+            km_rota = km(y, "km_rota_principal", "KM rota principal", "_rota")
+            km_retorno = km(z, "km_retorno_base", "KM retorno à base", "_retorno")
             planejado = round(km_coletas + km_rota + km_retorno, 2)
             if entry and not bloqueado and not planejado and not any(entry.get(k) for k in ("km_saida_coletas", "km_rota_principal", "km_retorno_base")):
                 planejado = _as_float(entry.get("km_planejado_manual"))
@@ -222,6 +232,11 @@ def render_percurso(ctx):
                                       value=int(entry.get("odometro_final") or 0) if entry else 0)
             st.caption("Deixe a chegada e o odômetro final vazios/zero enquanto a saída estiver em andamento. O KM real é automático.")
             obs = st.text_area("OBSERVAÇÕES", value=entry.get("observacoes", "") if entry else "")
+            if plano:
+                st.caption("Plano da sessão · " + fmt.numero(plano["via"].km) +
+                           " km. Preencha somente se os três campos de km estiverem zerados.")
+                st.form_submit_button("Preencher km do plano", on_click=solicitar_km,
+                                      args=(prefix, plano["chave"]))
             submit = st.form_submit_button("Salvar esta saída", type="primary", disabled=bool(entry and entry["id"] in ids_salvos and not ctx.viagem_sel_id))
         if submit:
             valores = {
@@ -244,9 +259,10 @@ def render_percurso(ctx):
                             conferir(st.session_state["_base_saida"], versao(atual), "A saída")
                         salvar_saida(db, id_ciclo=cid, id_saida=entry["id"] if entry else None,
                                     **valores)
-                        confirmar(db, st.session_state, _alvo_saida=None, _revisao_saida=revisao + 1)
-                        from faeg_app.core import carregar_todas_viagens_consulta
-                        carregar_todas_viagens_consulta.clear()
+                        confirmar(db, st.session_state, operacao="saida", referencia=ctx.viagem_sel_id,
+                                  _alvo_saida=None, _revisao_saida=revisao + 1)
+                        from faeg_app.core import carregar_visao_operacional
+                        carregar_visao_operacional.clear()
                 else:
                     if entry:
                         provisoria[provisoria.index(entry)] = {**entry, **valores}

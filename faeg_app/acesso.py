@@ -91,7 +91,7 @@ def avaliar(dados, cfg, agora):
 
 
 class Google:
-    # O calendário da FAEG não se aplica a instalações independentes ou simulações.
+    # O retorno do Google distingue a instalação oficial das demais.
     virada_faeg = False
 
     def consultar(self):

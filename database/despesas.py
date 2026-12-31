@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date, timezone
+from faeg_app.horario import hoje_local
 from decimal import Decimal, ROUND_HALF_UP
 from typing import NamedTuple
 
@@ -78,7 +79,7 @@ def _atualizar_abastecimento(session, registro, dados, campo_origem, id_origem):
     if dados["tipo_despesa"] not in COMBUSTIVEIS:
         if registro is not None and not registro.cancelado:
             registro.cancelado = True
-            registro.data_cancelamento = date.today()
+            registro.data_cancelamento = hoje_local()
             registro.motivo_cancelamento = "Categoria da despesa alterada."
         return
     if not dados.get("id_veiculo_abast"):

@@ -5,13 +5,19 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from database.connection import Base, engine
 from database import models  # Registra os modelos em Base.metadata.
+from faeg_app.contrato_gravacoes import problema_v024
 
 
 JANELA = ("janela_entrega_inicio", "janela_entrega_fim")
 
 
 def conferir_estrutura(inspetor, tabelas):
-    """Conferir os campos e os contratos de V018 a V023 antes de abrir o sistema."""
+    """Conferir o contrato completo com o papel que executa a aplicação."""
+    return (_conferir_colunas(inspetor, tabelas)
+            and "registros_gravacao" in tabelas and not problema_v024(inspetor))
+
+
+def _conferir_colunas(inspetor, tabelas):
     if inspetor.dialect.name == "postgresql" and inspetor.default_schema_name != "public":
         return False
     catalogo = inspetor.get_multi_columns(filter_names=list(tabelas))
@@ -28,6 +34,19 @@ def conferir_estrutura(inspetor, tabelas):
                 tipo = coluna["type"]
                 if (not isinstance(tipo, esperado) or not coluna.get("nullable")
                         or coluna.get("default") is not None or getattr(tipo, "length", None) != tamanho):
+                    return False
+        if nome == "registros_gravacao":
+            if inspetor.get_pk_constraint(nome).get("constrained_columns") != ["codigo"]:
+                return False
+            for chave, esperado, tamanho in (("codigo", VARCHAR, 32), ("titular", VARCHAR, 64),
+                                            ("destino", VARCHAR, 64), ("operacao", VARCHAR, 32),
+                                            ("referencia", Integer, None), ("instante", DateTime, None),
+                                            ("xid", VARCHAR, 20), ("situacao", VARCHAR, 10)):
+                coluna = campos[chave]
+                tipo = coluna["type"]
+                if (coluna.get("nullable") != (chave in ("referencia", "xid"))
+                        or not isinstance(tipo, esperado) or getattr(tipo, "length", None) != tamanho
+                        or getattr(tipo, "timezone", False) or coluna.get("default") is not None):
                     return False
         if nome == "copias_preenchimento":
             if inspetor.get_pk_constraint(nome).get("constrained_columns") != ["codigo"]:
@@ -80,17 +99,23 @@ def conferir_estrutura(inspetor, tabelas):
 
 
 @st.cache_resource(show_spinner=False, ttl=60)
-def _verificar():
+def _verificar_colunas():
     # Só armazenar sucesso. Uma falha deve poder ser reavaliada na próxima tentativa.
-    if not conferir_estrutura(inspect(engine), Base.metadata.tables):
-        raise ValueError("Estrutura incompatível com V018 a V023")
+    if not _conferir_colunas(inspect(engine), Base.metadata.tables):
+        raise ValueError("Estrutura incompatível com V018 a V024")
     return True
 
 
 def exigir_esquema_compativel():
     try:
-        _verificar()
-    except (SQLAlchemyError, ValueError, NotImplementedError):
-        st.error("Não foi possível confirmar a estrutura V018 a V023. Confira o ambiente e as migrações "
-                 "antes de abrir os fretes.")
+        _verificar_colunas()
+        # A concessão do papel pode mudar com a sessão aberta. Não guardar
+        # permissões, índice ou CHECK no cache compartilhado de metadados.
+        with engine.connect() as conn:
+            problema = problema_v024(inspect(conn))
+    except (SQLAlchemyError, OSError, ValueError, NotImplementedError):
+        problema = "Confira a conexão, o ambiente e as migrações de V018 a V024."
+    if problema:
+        st.error("Abertura bloqueada. Não foi possível validar a V024. " + problema)
+        st.button("Verificar novamente", key="verificar_estrutura")
         st.stop()

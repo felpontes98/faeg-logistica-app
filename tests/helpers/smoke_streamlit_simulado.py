@@ -26,6 +26,7 @@ class FakeSt(types.ModuleType):
  def __init__(self):
   super().__init__('streamlit')
   self.session_state={}
+  self.secrets={}
   self.cache_data=CacheDummy()
   self.cache_resource=CacheDummy()
   self.sidebar=Ctx()

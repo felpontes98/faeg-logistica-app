@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
+from faeg_app.horario import hoje_local
 from decimal import Decimal
 
 from sqlalchemy.orm import selectinload
@@ -140,5 +141,5 @@ def cancelar_conjunto(db, grupo, viagem, revisao, motivo):
         raise Conflito("Registre o motivo do cancelamento com 6 a 200 caracteres.")
     for r in itens:
         r.cancelado = True
-        r.data_cancelamento = date.today()
+        r.data_cancelamento = hoje_local()
         r.motivo_cancelamento = motivo.strip()

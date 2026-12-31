@@ -443,6 +443,22 @@ class DespesaEdicao(Base):
     atualizado = Column(JSON, nullable=False)
 
 
+class RegistroGravacao(Base):
+    """Resultado de um comando, sem reproduzir a ficha ou o comprovante."""
+    __tablename__ = "registros_gravacao"
+    __table_args__ = (
+        CheckConstraint("situacao IN ('pendente','confirmada','desfeita')", name="ck_gravacao_situacao"),
+    )
+    codigo = Column(String(32), primary_key=True)
+    titular = Column(String(64), nullable=False, index=True)
+    destino = Column(String(64), nullable=False)
+    operacao = Column(String(32), nullable=False)
+    referencia = Column(Integer)
+    instante = Column(DateTime, nullable=False)
+    xid = Column(String(20))
+    situacao = Column(String(10), nullable=False)
+
+
 class CopiaPreenchimento(Base):
     """Cópia privada e temporária. Não constitui lançamento nem rascunho compartilhado."""
     __tablename__ = "copias_preenchimento"

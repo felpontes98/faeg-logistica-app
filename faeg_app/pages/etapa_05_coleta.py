@@ -2,6 +2,7 @@
 from html import escape
 
 import streamlit as st
+from faeg_app.modelos_frete import conferir_acesso
 from faeg_app import formatacao as fmt
 
 from faeg_app import coleta
@@ -51,6 +52,7 @@ def render(ctx):
 
     if col_obj:
         st.caption(coleta.relacao_local(get_campo("cli_id"), col_obj, cli_map_local))
+    conferir_acesso(st, col_obj)
     previa_local("col", col_sel, col_obj)
     if col_obj and (col_obj.get("contato_portaria") or col_obj.get("restricao_horario")):
         st.markdown(

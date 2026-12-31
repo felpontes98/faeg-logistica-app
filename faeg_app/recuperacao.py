@@ -83,8 +83,8 @@ def _alterados(estado):
 
 
 def disponivel(estado):
-    """Na implantação com virada, manter o inventário da origem sem cópias pessoais."""
-    return estado.get("_periodo_faeg", "producao") == "producao"
+    """Só retomar fichas dentro do ambiente liberado."""
+    return estado.get("_periodo_faeg", "producao") in ("producao", "homologacao")
 
 
 def guardar(abrir, estado, etapa):

@@ -2,6 +2,29 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.3.8 — Planejamento, mapas e recuperação de gravações
+
+- Mapas de fretes e saídas nas etapas 2 e 10 com localização sob demanda, revisão de endereços, comparação de caminhos e estimativas por trecho.
+
+- Datas operacionais e emissão de relatórios pelo horário de Brasília.
+- Minhas gravações no painel, com consulta por protocolo e conta em outra sessão.
+- Liberação manual do novo banco com conferência de conexão, papel restrito e backup informado, sem calendário automático.
+- Ensaio da V024, retomada de fichas e recuperação de pagamentos após interrupção do processo no PostgreSQL local com TLS.
+- Abertura protegida por conferência de permissões efetivas, índice por titular e restrição de situação da V024.
+- Horários separados da leitura de fretes e da consulta de gravações, avisos de indisponibilidade e cópia do protocolo curto.
+
+- Painel de saídas abertas, possíveis conflitos de escala, paradas sem data e revisão das janelas.
+- Indicadores de operação e recebimentos em duas colunas no celular de 390 px, com palavras inteiras e a mesma fonte do painel.
+- Caixa por data do movimento, com composição de recebimentos conjuntos, cancelamentos e PDF e Excel da seleção.
+- Simulação manual de frete e encaixes por saída, limites de carga e atendimento, referência da sessão e preenchimento opcional de km.
+- Nova ficha a partir de um modelo sem herdar o financeiro, os documentos ou a execução da coleta.
+- Números de cadastro para distinguir homônimos e avisos de acesso incompleto.
+
+## v1.3.7 — Painel e recuperação da ficha
+
+- Agenda operacional, lembretes financeiros e cópias pessoais da ficha pela V023.
+- Códigos de viagem e frete identificados como provisórios antes do primeiro salvamento.
+
 ## v1.3.6 — Agenda de recebimentos e relatórios
 
 - Agenda por vencimento, com pagamentos parciais, valores sem data e parcelas a conferir.

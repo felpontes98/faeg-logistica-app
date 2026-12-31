@@ -105,6 +105,10 @@ def render(ctx):
     painel_peso()
     from faeg_app.conferencia_ui import frota
     frota(ctx)
+    from faeg_app.mapas_ui import painel as mapa
+    mapa(ctx)
+    from faeg_app.simulador_ui import painel
+    painel(ctx)
 
     st.markdown('<div class="sec-subtitle">Documentos Fiscais</div>', unsafe_allow_html=True)
     d1, d2, d3, d4 = st.columns(4)

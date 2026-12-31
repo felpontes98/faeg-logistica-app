@@ -1,6 +1,6 @@
 """Etapa 4 — Negociação, parcelas e recebimentos do frete do Sistema Web FAEG."""
 from contextlib import contextmanager
-from datetime import date
+from faeg_app.horario import hoje_local
 
 import streamlit as st
 
@@ -15,7 +15,7 @@ from faeg_app.gravacao import PENDENTE, Conflito, confirmar, escrita, proteger
 from faeg_app.core import (
     OPCOES_ORIGEM_FRETE,
     carregar_recebimentos_viagem,
-    carregar_todas_viagens_consulta,
+    carregar_visao_operacional,
     carregar_todos_recebimentos,
     exibir_indicadores,
     fmt_brl,
@@ -33,12 +33,12 @@ from faeg_app.core import (
 
 
 @contextmanager
-def _gravar_recebimento(prefixo, sucesso):
+def _gravar_recebimento(prefixo, sucesso, operacao, viagem):
     """Atualizar cabeçalho, saldo e histórico juntos, sem repetir o envio."""
     try:
         with escrita(SessionLocal, st.session_state) as session:
             yield session
-            confirmar(session, st.session_state, _rec_ativo=None)
+            confirmar(session, st.session_state, operacao=operacao, referencia=viagem, _rec_ativo=None)
     except Conflito as erro:
         if st.session_state.get(PENDENTE):
             # A consulta da transação pendente depende de uma ação do operador.
@@ -50,7 +50,7 @@ def _gravar_recebimento(prefixo, sucesso):
     finally:
         carregar_todos_recebimentos.clear()
         carregar_recebimentos_viagem.clear()
-        carregar_todas_viagens_consulta.clear()
+        carregar_visao_operacional.clear()
     st.rerun()
 
 
@@ -85,6 +85,8 @@ def render(ctx):
         conjunto_ui.painel(SessionLocal, prefixo)
         return
 
+    from faeg_app.simulador_ui import referencia
+    referencia(ctx)
     n1, n2, n3 = st.columns([1.8, 1.2, 1.2])
     with n1:
         fc_atual = get_campo("forma_contrat", OPCOES_ORIGEM_FRETE[0])
@@ -213,6 +215,7 @@ def render(ctx):
         aviso = st.session_state.pop("_rec_aviso", None)
         if aviso and aviso[0] == prefixo:
             st.warning(aviso[1])
+        st.caption("Consulte entradas, cancelamentos e divisão por frete na etapa 9 · Caixa.")
         total_recebido_agora = sum(centavos(r["valor_recebido"]) for r in recebimentos_ativos) / 100
         valor_contratado_agora = to_float(get_campo("valor_negociado", 0.0))
         cancelada = get_campo("status_viagem") == "Cancelada" or get_campo("_cancelada_salva", False)
@@ -238,7 +241,7 @@ def render(ctx):
         with st.form(prefixo + "formulario", clear_on_submit=False, enter_to_submit=False):
             r1, r2, r3, r4 = st.columns([1.2, 1.2, 1.2, 1.4])
             with r1:
-                data_receb = st.date_input("DATA DO RECEBIMENTO *", value=date.today(), format="DD/MM/YYYY", key=prefixo + "data")
+                data_receb = st.date_input("DATA DO RECEBIMENTO *", value=hoje_local(), format="DD/MM/YYYY", key=prefixo + "data")
             with r2:
                 tipo_receb = st.selectbox("PARCELA / ORIGEM *", ["Adiantamento", "Saldo", "Pagamento Parcial", "Outros"], key=prefixo + "tipo")
             with r3:
@@ -307,7 +310,8 @@ def render(ctx):
             else:
                 # Só o histórico sob a trava permite distinguir uma repetição
                 # de um pagamento novo que excede o valor negociado.
-                with _gravar_recebimento(prefixo, "Recebimento confirmado registrado!") as session:
+                with _gravar_recebimento(prefixo, "Recebimento confirmado registrado!",
+                                          "receber", viagem_sel_id) as session:
                     if vista != (prefixo, revisao):
                         raise Conflito("Os recebimentos mudaram. Revise o saldo antes de confirmar.")
                     registrar(session, viagem_sel_id, revisao, valor_contratado_agora, dict(
@@ -363,7 +367,8 @@ def render(ctx):
                         if len(motivo_cancelamento.strip()) < 6:
                             st.warning("Informe o motivo do cancelamento com pelo menos 6 caracteres.")
                         else:
-                            with _gravar_recebimento(prefixo, "Recebimento cancelado. Histórico mantido.") as session:
+                            with _gravar_recebimento(prefixo, "Recebimento cancelado. Histórico mantido.",
+                                                      "cancelar_recebimento", viagem_sel_id) as session:
                                 ativos_db = session.query(RecebimentoFrete).filter_by(
                                     id_viagem=viagem_sel_id, cancelado=False
                                 ).with_for_update().all()
@@ -372,7 +377,7 @@ def render(ctx):
                                         or assinatura(ativos_db) != revisao):
                                     raise Conflito("O recebimento mudou ou já foi cancelado. Confira o histórico.")
                                 recebido_db.cancelado = True
-                                recebido_db.data_cancelamento = date.today()
+                                recebido_db.data_cancelamento = hoje_local()
                                 recebido_db.motivo_cancelamento = motivo_cancelamento.strip()
         else:
             st.info("Nenhum recebimento efetivamente confirmado para este frete.")

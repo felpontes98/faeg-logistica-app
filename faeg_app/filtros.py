@@ -30,7 +30,7 @@ def rotulo_cliente(cliente):
 
 
 DATAS = {"data_operacao": "Operação", "data_coleta": "Coleta",
-         "data_entrega": "Entrega", "vencimento": "Vencimento"}
+         "data_entrega": "Entrega", "vencimento": "Vencimento", "movimento": "Movimento"}
 
 
 @dataclass(frozen=True)

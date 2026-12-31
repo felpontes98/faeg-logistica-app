@@ -4,7 +4,7 @@ from faeg_app import formatacao as fmt
 
 from faeg_app import coleta
 from database.importador_planilha import preparar_previa_importacao_faeg
-from datetime import date
+from faeg_app.horario import hoje_local
 from faeg_app.core import (
     fmt_brl,
     get_campo,
@@ -131,7 +131,7 @@ def render(ctx):
     with c_data:
         st.date_input(
             "DATA DA OPERAÇÃO",
-            value=get_campo("data_op", date.today()),
+            value=get_campo("data_op", hoje_local()),
             format="DD/MM/YYYY",
             key="w_data_op",
             on_change=sync_campo,

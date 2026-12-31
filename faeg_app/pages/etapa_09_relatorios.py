@@ -9,7 +9,7 @@ from database.fechamento_ciclos import consolidar_ciclos, reconciliar_resultado_
 from database.saidas_operacionais import consultar_todas_saidas, resumo_saidas
 from faeg_app.gravacao import limpar_consultas
 from faeg_app.relatorios_ui import (
-    MIME_XLSX, baixar_selecao, escolher_periodo, exibir_agenda, hoje_local,
+    MIME_XLSX, baixar_selecao, escolher_periodo, exibir_agenda, exibir_caixa, hoje_local,
 )
 from faeg_app.core import (
     OPCOES_SITUACAO_OPERACAO,
@@ -62,13 +62,14 @@ def render(ctx):
               help="Recarrega os lançamentos salvos, inclusive em outra sessão.")
     todas_vg_exp, desp_det_exp = carregar_todas_viagens_consulta()
 
-    tab_rel_viagem, tab_rel_geral, tab_rel_ciclos, tab_rel_conferencia, tab_agenda = st.tabs(
+    tab_rel_viagem, tab_rel_geral, tab_rel_ciclos, tab_rel_conferencia, tab_agenda, tab_caixa = st.tabs(
         [
             "Viagem ativa",
             "Painel Geral",
             "Fechamento por ciclo",
             "Conferência financeira",
             "Agenda de recebimentos",
+            "Caixa",
         ],
         default="Agenda de recebimentos" if st.session_state.get("_abrir_agenda") else None,
     )
@@ -439,6 +440,9 @@ def render(ctx):
             "Esta lista é somente leitura. O Excel disponibiliza os indícios "
             "na aba Possiveis_Duplicidades; nenhum registro é excluído automaticamente."
         )
+
+    with tab_caixa:
+        exibir_caixa(hoje, SessionLocal)
 
     with tab_agenda:
         exibir_agenda(todas_vg_exp, hoje)

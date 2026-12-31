@@ -144,6 +144,17 @@ def painel_coleta(ctx, rotulo):
         return
     contexto = form["_contexto_coleta"]
     opcoes = regras.vinculados(form, ctx.locais_db)
+    sugestao = form.get("_modelo_coleta")
+    if sugestao:
+        local = next((l for l in ctx.locais_db if regras.versao(l) == sugestao), None)
+        if local:
+            st.text(rotulo(local))
+            st.caption("Sugestão do modelo. Para outro endereço, selecione a coleta na etapa 5.")
+            st.button("Confirmar coleta do modelo", key="modelo_confirmar_" + contexto,
+                      on_click=solicitar_coleta, args=(contexto, sugestao, False))
+            return
+        form.pop("_modelo_coleta", None)
+        st.warning("O endereço do modelo mudou. Escolha a coleta novamente.")
     candidata = regras.proposta(form, ctx.locais_db)
     if candidata:
         st.info("Confira o local sugerido. A coleta só entra no frete após a confirmação.")
@@ -151,7 +162,7 @@ def painel_coleta(ctx, rotulo):
         st.button("Confirmar coleta", key=f"confirmar_coleta_{contexto}_{candidata[2]}",
                   on_click=solicitar_coleta, args=(contexto, candidata[2], True))
     elif len(opcoes) > 1 and not form.get("_buscar_coleta"):
-        rotulos = {l["id_local"]: f'#{l["id_local"]} · {rotulo(l)}' for l in opcoes}
+        rotulos = {l["id_local"]: rotulo(l) for l in opcoes}
         rotulos[0] = "Selecione um local..."
         st.selectbox("Escolha o local de coleta", [0] + [l["id_local"] for l in opcoes],
                      format_func=rotulos.get,

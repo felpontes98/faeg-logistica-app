@@ -5,7 +5,7 @@ financeiro é considerado no resultado do frete ou ciclo; o histórico registra
 o caminho percorrido pelo custo, inclusive após um estorno.
 """
 
-from datetime import date
+from faeg_app.horario import hoje_local
 
 from database.conferencia_duplicidades import procurar_semelhancas_cruzadas
 from database.models import (
@@ -139,7 +139,7 @@ def atribuir_despesa_veiculo(
         origem.id_despesa_ciclo_destino = lancamento.id_despesa_ciclo
         id_lancamento = lancamento.id_despesa_ciclo
 
-    origem.data_atribuicao = date.today()
+    origem.data_atribuicao = hoje_local()
     session.add(VeiculoDespesaAtribuicao(
         id_despesa_veiculo=id_despesa_veiculo,
         acao="Atribuição",
@@ -171,7 +171,7 @@ def estornar_atribuicao_veiculo(session, id_despesa_veiculo, motivo):
         origem.id_despesa_viagem_destino = None
         session.flush()
         destino.cancelado = True
-        destino.data_cancelamento = date.today()
+        destino.data_cancelamento = hoje_local()
         destino.motivo_cancelamento = motivo[:200]
     else:
         destino = session.query(CicloDespesa).filter_by(id_despesa_ciclo=id_desp_ciclo).one_or_none()
@@ -179,7 +179,7 @@ def estornar_atribuicao_veiculo(session, id_despesa_veiculo, motivo):
             raise ValueError("Despesa do ciclo indisponível: confira a integridade antes do estorno.")
         tipo_destino, id_destino, id_lancamento = "Ciclo", destino.id_ciclo, destino.id_despesa_ciclo
         destino.cancelado = True
-        destino.data_cancelamento = date.today()
+        destino.data_cancelamento = hoje_local()
         destino.motivo_cancelamento = f"Estorno de atribuição: {motivo}"[:200]
         origem.id_despesa_ciclo_destino = None
 

@@ -2,6 +2,7 @@
 from html import escape
 
 import streamlit as st
+from faeg_app.modelos_frete import conferir_acesso
 from faeg_app import formatacao as fmt
 
 from faeg_app.agenda_ui import painel_horarios
@@ -48,6 +49,7 @@ def render(ctx):
     )
     ent_obj = next((l for l in locais_db if l["id_local"] == ent_sel), None)
 
+    conferir_acesso(st, ent_obj)
     previa_local("ent", ent_sel, ent_obj)
     if ent_obj and (ent_obj.get("contato_portaria") or ent_obj.get("restricao_horario")):
         st.markdown(

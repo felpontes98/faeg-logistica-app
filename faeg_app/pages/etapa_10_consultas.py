@@ -6,6 +6,7 @@ from faeg_app.core import (
     OPCOES_ORIGEM_FRETE,
     OPCOES_SITUACAO_OPERACAO,
     _abrir_viagem_para_edicao,
+    ha_edicao, pedir_modelo,
     carregar_todas_viagens_consulta,
     exibir_indicadores,
     fmt_brl,
@@ -191,5 +192,18 @@ def render(ctx):
             baixar_selecao(filtradas, desp_detalhadas, descricao, "Consultas")
         st.caption("O Excel inclui apenas os fretes filtrados e suas movimentações. "
                    "A base completa fica na exportação separada da etapa 9.")
+
+        if selecionada:
+            from faeg_app.mapas_ui import painel as mapa
+            mapa(ctx, vg_escolhida_abrir)
+
+        editando = ha_edicao(st.session_state)
+        st.button("Usar como modelo", key="consulta_modelo", on_click=pedir_modelo,
+                  args=(vg_escolhida_abrir,), disabled=editando or not selecionada or selecionada["status"] == "Cancelada")
+        if editando:
+            st.caption("Salve a edição ou guarde o rascunho atual para iniciar outra ficha.")
+        else:
+            st.caption("Reutiliza contratante, destino, sugestão de coleta e características da carga. "
+                       "Revise os locais atuais. Não copia documentos, datas, pagamentos, saídas ou anexos.")
 
     render_navegacao_rodape(9, MENU_ITENS)

@@ -12,7 +12,7 @@ from database.conferencia_duplicidades import procurar_semelhancas_cruzadas
 from database.connection import SessionLocal
 from faeg_app.gravacao import confirmar, conferir, escrita, proteger, versao
 from database.models import Abastecimento, CicloDespesa, CicloOperacional, VeiculoDespesa, ViagemDespesa
-from datetime import date
+from faeg_app.horario import hoje_local
 from faeg_app.core import (
     carregar_abastecimentos_veiculo,
     carregar_despesas_viagem,
@@ -169,12 +169,12 @@ def render(ctx):
                                 # O custo e o abastecimento compartilham o motivo do cancelamento.
                                 db.query(Abastecimento).filter_by(
                                     id_despesa_viagem=obj_d.id_despesa
-                                ).update({"cancelado": True, "data_cancelamento": date.today(),
+                                ).update({"cancelado": True, "data_cancelamento": hoje_local(),
                                           "motivo_cancelamento": motivo.strip()}, synchronize_session=False)
                                 obj_d.cancelado = True
-                                obj_d.data_cancelamento = date.today()
+                                obj_d.data_cancelamento = hoje_local()
                                 obj_d.motivo_cancelamento = motivo.strip()
-                                confirmar(db, st.session_state)
+                                confirmar(db, st.session_state, operacao="cancelar_despesa", referencia=alvo)
                                 limpar_caches_atribuicao()
                                 st.toast("Despesa cancelada.", icon="🗑️")
                                 st.rerun()
@@ -261,13 +261,13 @@ def render(ctx):
                                             )
                                         else:
                                             objeto.cancelado = True
-                                            objeto.data_cancelamento = date.today()
+                                            objeto.data_cancelamento = hoje_local()
                                             objeto.motivo_cancelamento = dc_cancel_motivo.strip()
                                             for ab in session.query(Abastecimento).filter_by(id_despesa_ciclo=dc_cancel_id).all():
                                                 ab.cancelado = True
-                                                ab.data_cancelamento = date.today()
+                                                ab.data_cancelamento = hoje_local()
                                                 ab.motivo_cancelamento = dc_cancel_motivo.strip()
-                                            confirmar(session, st.session_state)
+                                            confirmar(session, st.session_state, operacao="cancelar_despesa", referencia=dc_cancel_id)
                                             limpar_caches_atribuicao()
                                             st.toast("Despesa cancelada, mantendo histórico!", icon="🧾")
                                             st.rerun()
@@ -417,7 +417,7 @@ def render(ctx):
                                         atribuir_destino_id, atribuir_motivo,
                                         confirmar_despesa_distinta=confirmar_atribuicao_distinta,
                                     )
-                                    confirmar(db, st.session_state)
+                                    confirmar(db, st.session_state, operacao="atribuir", referencia=atribuir_id)
                             except ValueError as exc:
                                 st.warning(str(exc))
                             except Exception:
@@ -448,13 +448,13 @@ def render(ctx):
                                 ).with_for_update().first()
                                 if pendente_obj:
                                     pendente_obj.cancelado = True
-                                    pendente_obj.data_cancelamento = date.today()
+                                    pendente_obj.data_cancelamento = hoje_local()
                                     pendente_obj.motivo_cancelamento = motivo_veic_cancel.strip()
                                     for ab in db.query(Abastecimento).filter_by(id_despesa_veiculo=desp_veic_cancel_id).all():
                                         ab.cancelado = True
-                                        ab.data_cancelamento = date.today()
+                                        ab.data_cancelamento = hoje_local()
                                         ab.motivo_cancelamento = motivo_veic_cancel.strip()
-                                    confirmar(db, st.session_state)
+                                    confirmar(db, st.session_state, operacao="cancelar_despesa", referencia=desp_veic_cancel_id)
                                     limpar_caches_atribuicao()
                                     st.toast("Despesa provisória cancelada, mantendo histórico.", icon="🧾")
                                     st.rerun()
@@ -482,7 +482,7 @@ def render(ctx):
                             with escrita(SessionLocal, st.session_state) as db:
                                 _conferir_veiculo(db, despesas_atribuidas[estornar_id])
                                 estornar_atribuicao_veiculo(db, estornar_id, estornar_motivo)
-                                confirmar(db, st.session_state)
+                                confirmar(db, st.session_state, operacao="estornar", referencia=estornar_id)
                         except ValueError as exc:
                             st.warning(str(exc))
                         except Exception:

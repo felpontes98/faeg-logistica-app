@@ -8,7 +8,7 @@ from copy import deepcopy
 
 from faeg_app import conferencia
 import re
-from datetime import date
+from faeg_app.horario import agora_local, hoje_local
 
 import streamlit as st
 from faeg_app import formatacao as fmt
@@ -231,9 +231,10 @@ def formatar_rotulo_local(l, cli_map):
     cli_txt = ""
     if cli_vinculado:
         nome_c = cli_vinculado.get("nome_fantasia") or cli_vinculado["razao_social"]
-        cli_txt = f" [Cliente: {nome_c}]"
+        cli_txt = f" [Cliente #{l['id_cliente']} · {nome_c}]"
 
-    return f"{l['nome_local']}{end_txt}{cli_txt}"
+    horario = l.get("restricao_horario") or "Horário a conferir"
+    return f"#{l['id_local']} · {l['nome_local']}{end_txt}{cli_txt} · {horario}"
 
 
 def get_campo(chave, padrao=None):
@@ -667,13 +668,18 @@ def limpar_caches_atribuicao():
     carregar_alertas_despesas_cruzadas.clear()
     carregar_todas_despesas_ciclo.clear()
     carregar_despesas_viagem.clear()
-    carregar_todas_viagens_consulta.clear()
+    carregar_visao_operacional.clear()
     carregar_todos_abastecimentos.clear()
     carregar_abastecimentos_veiculo.clear()
 
 
-@st.cache_data(ttl=300, show_spinner=False)
 def carregar_todas_viagens_consulta():
+    """Manter a mesma visão e a mesma invalidação para o painel, consultas e BI."""
+    return carregar_visao_operacional()[:2]
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def carregar_visao_operacional():
     """Carrega visão consolidada de todas as viagens, ciclos, receitas e despesas para Consultas e BI."""
     with SessionLocal() as session:
         viagens_raw = session.query(Viagem).order_by(Viagem.id_viagem.desc()).all()
@@ -695,8 +701,13 @@ def carregar_todas_viagens_consulta():
         cod_map = {vg.id_viagem: resolver_codigo_viagem(vg, vg.ciclo) for vg in viagens_raw}
         saida_ordinal = {}
         numeros_por_ciclo = {}
-        for id_saida, id_ciclo in (session.query(SaidaOperacional.id_saida, SaidaOperacional.id_ciclo)
-                                   .order_by(SaidaOperacional.id_ciclo, SaidaOperacional.id_saida).all()):
+        s = SaidaOperacional
+        saidas = [dict(linha._mapping) for linha in session.query(
+            s.id_saida, s.id_ciclo, s.descricao, s.data_inicio, s.data_fim, s.id_veiculo,
+            s.id_motorista, s.odometro_inicial, s.odometro_final,
+        ).order_by(s.id_ciclo, s.id_saida)]
+        for saida in saidas:
+            id_saida, id_ciclo = saida["id_saida"], saida["id_ciclo"]
             numeros_por_ciclo[id_ciclo] = numeros_por_ciclo.get(id_ciclo, 0) + 1
             saida_ordinal[id_saida] = numeros_por_ciclo[id_ciclo]
 
@@ -802,6 +813,8 @@ def carregar_todas_viagens_consulta():
                     "data_entrega": vg.data_entrega,
                     "hora_prevista_coleta": vg.hora_planejada_coleta,
                     "hora_prevista_entrega": vg.hora_planejada_entrega,
+                    "janela_inicio": vg.janela_entrega_inicio,
+                    "janela_fim": vg.janela_entrega_fim,
                     "coletado": vg.hora_real_coleta is not None,
                     "entregue": vg.hora_real_entrega is not None,
                     "cliente": cli.razao_social if cli else "-",
@@ -857,7 +870,8 @@ def carregar_todas_viagens_consulta():
                 }
             )
         lista.sort(key=lambda x: (x["seq_num"], x["id_viagem"]), reverse=True)
-    return lista, desp_detalhadas
+    # Carimbar a leitura dentro do cache. Um rerun não atualiza estes dados.
+    return lista, desp_detalhadas, agora_local(), saidas
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -1005,6 +1019,31 @@ def _trocar_ficha(id_v, destino_aba):
     st.session_state["menu_operacional_radio"] = destino_aba
 
 
+def pedir_modelo(ident):
+    if not ha_edicao(st.session_state):
+        st.session_state["_pedir_modelo"] = ident
+
+
+def preparar_modelo():
+    from sqlalchemy.exc import SQLAlchemyError
+    from faeg_app.modelos_frete import ler_modelo
+    estado = st.session_state
+    ident = estado.pop("_pedir_modelo", None)
+    if not ident or ha_edicao(estado):
+        return
+    try:
+        with SessionLocal() as db:
+            modelo = ler_modelo(db, ident)
+    except (SQLAlchemyError, OSError):
+        st.warning("Consulta indisponível. A ficha atual foi mantida.")
+        return
+    except ValueError as exc:
+        st.warning(str(exc))
+        return
+    _iniciar_nova_viagem()
+    estado["_modelo_lido"] = modelo
+
+
 def _iniciar_nova_viagem():
     st.session_state.pop("edicao_despesa", None)
     st.session_state["viagem_ativa_id"] = 0
@@ -1037,6 +1076,8 @@ def render_navegacao_rodape(idx_atual, menu_itens):
 
 
 def limpar_widgets_viagem():
+    st.session_state.pop("_sim_plano", None)
+    st.session_state.pop("_sim_aplicar", None)
     for chave in ("_copia", "_recuperada", "_base_frete", "_base_ciclo", "_base_rascunho", "_conflito_frete", "_rever_novo_frete", "_rever_contrato"):
         st.session_state.pop(chave, None)
     st.session_state.pop("_rec_ativo", None)
@@ -1046,7 +1087,7 @@ def limpar_widgets_viagem():
     for chave in ("_pedido_rota", "_editores_rota", "_focar_previsao_entrega", "_pedido_execucao"):
         st.session_state.pop(chave, None)
     for k in list(st.session_state.keys()):
-        if k.startswith(("w_", "rec_")):
+        if k.startswith(("w_", "rec_", "sim_")):
             del st.session_state[k]
 
 
@@ -1067,7 +1108,7 @@ def carregar_estado_viagem(id_viagem_escolhida, viagens_lista):
             "execucao_coleta": None,
             "saida_coleta_ref": "",
             "_escolha_saida": "inicial",
-            "data_op": date.today(),
+            "data_op": hoje_local(),
             "ciclo_nome": "",
             "tipo_viagem": "Individual",
             "tipo_frete": "Dedicado",
@@ -1663,7 +1704,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
                     tipo_viagem_val,
                     nome_ciclo,
                     cli_id,
-                    get_campo("data_op", date.today()),
+                    get_campo("data_op", hoje_local()),
                 )
                 salvar_km_deslocamentos_ciclo(ciclo)
                 ref_provisoria = str(saida_ref or "").startswith("p:")
@@ -1717,7 +1758,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
 
                 for dt in st.session_state.get("despesas_temp", []):
                     compartilhada = dt.get("destino_temp") == "ciclo"
-                    dados = {**dt, "data_despesa": dt.get("data_despesa") or date.today(),
+                    dados = {**dt, "data_despesa": dt.get("data_despesa") or hoje_local(),
                              "id_fornecedor": dt.get("id_fornecedor") or None,
                              "id_veiculo_abast": dt.get("id_veiculo_abast") or vg.id_veiculo}
                     registrar_despesa(session, "Ciclo" if compartilhada else "Frete",
@@ -1735,13 +1776,14 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
                 conferencia.conferir_fechamento(session, vg, form)
                 if rascunho_id:
                     session.delete(salvo)
-                confirmar(session, st.session_state, _copia=None, _recuperada=None,
+                confirmar(session, st.session_state, operacao="viagem", referencia=vg.id_viagem,
+                          _copia=None, _recuperada=None,
                           rascunho_ativo_id=None, _base_rascunho=None,
                           saidas_provisorias=[], viagem_ativa_id=vg.id_viagem,
                           loaded_viagem_id=None, despesas_temp=[])
                 carregar_listas_base.clear()
                 carregar_despesas_viagem.clear()
-                carregar_todas_viagens_consulta.clear()
+                carregar_visao_operacional.clear()
                 carregar_todas_despesas_ciclo.clear()
                 carregar_alertas_despesas_cruzadas.clear()
                 carregar_todos_abastecimentos.clear()
@@ -1824,7 +1866,7 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
                         tipo_viagem_val,
                         nome_ciclo,
                         cli_id,
-                        get_campo("data_op", date.today()),
+                        get_campo("data_op", hoje_local()),
                         viagem=vg,
                     )
                     salvar_km_deslocamentos_ciclo(ciclo_destino)
@@ -1876,10 +1918,11 @@ def salvar_viagem_completa(id_viagem_atual, viagens_lista, *, confirmacao=None, 
                     vg.data_operacao = form.get("data_op")
                     conferencia.registrar_referencia(session, vg, cli_id)
                     conferencia.conferir_fechamento(session, vg, form)
-                    confirmar(session, st.session_state, loaded_viagem_id=None, _copia=None, _recuperada=None)
+                    confirmar(session, st.session_state, operacao="editar_viagem", referencia=vg.id_viagem,
+                              loaded_viagem_id=None, _copia=None, _recuperada=None)
                     carregar_listas_base.clear()
                     carregar_despesas_viagem.clear()
-                    carregar_todas_viagens_consulta.clear()
+                    carregar_visao_operacional.clear()
                     carregar_todas_despesas_ciclo.clear()
                     carregar_alertas_despesas_cruzadas.clear()
                     # Código e ID do frete aparecem também nas exportações de recebimentos.

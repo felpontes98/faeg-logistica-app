@@ -86,6 +86,8 @@ def render(ctx):
     )
     from faeg_app.conferencia_ui import fechamento
     fechamento(ctx, resumo_saidas_atual, ciclo_id)
+    from faeg_app.simulador_ui import referencia
+    referencia(ctx, fechamento=True)
     cancelada = status_atual == "Cancelada" or get_campo("_cancelada_salva", False)
     if cancelada:
         motivo = get_campo("motivo_cancelamento", "")
@@ -407,4 +409,6 @@ def render(ctx):
             else:
                 st.caption("Registre ao menos dois abastecimentos consecutivos de Diesel com odômetros válidos na Etapa 7 para calcular o consumo.")
 
+    st.caption("O fechamento reúne os valores do frete. Para conferir entradas e cancelamentos "
+               "pela data de cada movimento, abra a etapa 9 · Caixa.")
     render_navegacao_rodape(7, MENU_ITENS)

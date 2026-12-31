@@ -1,6 +1,6 @@
 # Arquitetura do banco de dados
 
-A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas em `database/connection.py`. A estrutura das entidades e a rotina de sincronização estão em [`database/models.py`](../database/models.py). O modelo contém **22 tabelas**.
+A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas em `database/connection.py`. A estrutura das entidades e a rotina de sincronização estão em [`database/models.py`](../database/models.py). O modelo contém **23 tabelas**.
 
 ## Inventário das tabelas
 
@@ -52,10 +52,18 @@ A receita do ciclo é a soma das negociações individuais dos fretes vinculados
 
 ## Criação e evolução do esquema
 
-A abertura confere as 22 tabelas e as colunas mapeadas. As [migrações manuais V018 e V019](V018_plano.md) incluem a janela de entrega e a execução da coleta em `viagens`. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura.
+A abertura confere as 23 tabelas e as colunas mapeadas. As [migrações manuais V018 e V019](V018_plano.md) incluem a janela de entrega e a execução da coleta em `viagens`. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura.
 
 O comando `python -m database.diagnostico_ciclos` executa o diagnóstico de ciclos com a conexão definida em `DATABASE_URL`. A importação de planilha disponibiliza prévia e conferência; a gravação automática não integra o fluxo regular do MVP.
 
 Os cenários de integridade, conciliação financeira e regressão estão organizados no [plano de testes](plano_testes.md). As regras detalhadas estão em [regras de negócio](regras_negocio.md), e o procedimento de publicação em [guia de execução](guia_execucao.md).
 
 Registramos o cancelamento das despesas diretas em viagens_despesas com os campos cancelado, data_cancelamento e motivo_cancelamento. Os totais consideram apenas despesas ativas. O abastecimento associado conserva o mesmo motivo e data.
+
+## Resultado de gravações da v1.3.8
+
+A [V024](V024_registros_gravacao.sql) acrescenta `registros_gravacao` para as operações manuais autenticadas. O registro contém protocolo, resumos do titular e do destino, tipo, ID interno quando aplicável, instante UTC, identificador da transação e situação. Não replica formulários, anexos, valores, credenciais ou comandos. A consulta restringe a conta e a conexão. Uma cópia do banco em outro ambiente não autoriza concluir uma pendência.
+
+No PostgreSQL, depois da validação e antes do commit, uma segunda conexão reserva o protocolo com o XID da transação em curso. O resultado positivo é gravado pela mesma transação do negócio. Quando a reserva permanece pendente, somente a confirmação explícita de aborto pelo PostgreSQL é exibida como desfeita. A próxima gravação da conta consolida esse resultado. Uma resposta indisponível ou ambígua mantém a conferência. A checagem de pendência impede novos comandos manuais dessa conta enquanto faltar confirmação. As cópias de trabalho mantêm o fluxo separado da V023.
+
+Dimensionar o conjunto de conexões para a reserva independente. A aplicação precisa ler, inserir e atualizar a tabela. O SQLite de testes permite um escritor e registra apenas a confirmação atômica. Para validar a recuperação de abortos, usar o PostgreSQL temporário. Sem limpeza automática de protocolos nesta revisão. Definir retenção e procedimento de reconciliação das pendências antigas antes de implantar.

@@ -19,13 +19,12 @@ from faeg_app.acesso import Google, exigir_acesso, lateral
 provedor = Google()
 conta, vencimento = exigir_acesso(provedor)
 
-if provedor.virada_faeg:
-    from faeg_app.virada import exigir_liberacao
-    exigir_liberacao(provedor)
+from faeg_app.virada import exigir_liberacao
+exigir_liberacao(provedor)
 
 from faeg_app.bootstrap import exigir_esquema_compativel
 from faeg_app.context import PageContext
-from faeg_app.core import carregar_estado_viagem, carregar_listas_base
+from faeg_app.core import carregar_estado_viagem, carregar_listas_base, preparar_modelo
 from faeg_app.layout import render_sidebar, render_top_context
 from faeg_app.vinculos_ui import preparar_vinculos, focar_etapa
 from faeg_app.theme import aplicar_tema
@@ -46,14 +45,15 @@ from faeg_app.pages.etapa_11_cadastros import render as render_etapa_11
 from database.connection import engine
 from faeg_app.gravacao import controles_pendencia, verificar_pendencia
 
-verificar_pendencia(st, engine)
 exigir_esquema_compativel()
+verificar_pendencia(st, engine)
 aplicar_tema()
 
 from faeg_app.recuperacao_ui import processar_pedido, proteger_ficha
 from faeg_app.painel import exibir_inicio
 
 processar_pedido()
+preparar_modelo()
 
 # Dados de referência compartilhados pelas 11 etapas da interface.
 if ("_pedido_coleta" in st.session_state or st.session_state.pop("_reler_cadastros", False)
@@ -64,6 +64,16 @@ if "viagem_ativa_id" not in st.session_state:
     st.session_state["viagem_ativa_id"] = 0
 viagem_sel_id = st.session_state["viagem_ativa_id"]
 carregar_estado_viagem(viagem_sel_id, viagens_db)
+modelo = st.session_state.pop("_modelo_lido", None)
+if modelo and not viagem_sel_id:
+    from faeg_app.modelos_frete import preencher
+    try:
+        preencher(st.session_state["form_data"], modelo, clientes_db, locais_db)
+    except ValueError as exc:
+        st.warning(str(exc))
+    else:
+        st.info("Nova ficha a partir do modelo. Revise carga e destino, confirme a coleta na etapa 3 "
+                "e escolha a execução na etapa 5. A numeração definitiva será atribuída ao salvar.")
 
 ctx = PageContext(
     motoristas_db=motoristas_db,
@@ -79,7 +89,8 @@ aba_ativa, ctx.prox_cod_sidebar, ctx.menu_itens = render_sidebar(ctx)
 lateral(provedor, conta, vencimento)
 if aba_ativa is None:
     proteger_ficha()
-    exibir_inicio(ctx)
+    with st.container(key="painel_operacional"):
+        exibir_inicio(ctx)
     controles_pendencia(st)
     st.stop()
 render_top_context(ctx)

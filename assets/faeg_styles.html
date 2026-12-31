@@ -807,6 +807,20 @@
         .tab-header-wrap { flex-wrap: wrap; }
     }
     [data-testid="stMainBlockContainer"] { container: principal / inline-size; }
+    /* O painel inicial fica fora das fichas. As duas grades usam o espaço disponível. */
+    @container principal (max-width: 44rem) {
+        .st-key-painel_operacional .faeg-indicators-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .5rem;
+        }
+        .st-key-painel_operacional .faeg-indicator-label {
+            overflow-wrap: normal;
+            word-break: normal;
+        }
+    }
+    @container principal (max-width: 20rem) {
+        .st-key-painel_operacional .faeg-indicators-grid { grid-template-columns: minmax(0, 1fr); }
+    }
     @container principal (max-width: 855px) {
         .top-context-bar { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: .7rem; padding: .9rem; }
         .top-context-bar .ctx-item { padding: 0; border: 0; }

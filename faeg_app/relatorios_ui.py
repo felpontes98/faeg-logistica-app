@@ -1,5 +1,5 @@
 """Filtros e downloads compartilhados por Relatórios e Consultas."""
-from datetime import datetime
+from faeg_app.horario import hoje_local
 
 import streamlit as st
 
@@ -9,25 +9,21 @@ from faeg_app.core import exibir_indicadores
 from faeg_app.exportacao_selecao import excel_agenda, excel_selecao, pdf_agenda
 from faeg_app.filtros import DATAS, Periodo, chave_cliente, intervalos, nome_cliente
 from faeg_app.recebimentos import moeda
-from faeg_app.virada import BRASILIA
 
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def hoje_local():
-    return datetime.now(BRASILIA).date()
-
-
-def escolher_periodo(prefixo, hoje, *, coluna_agenda=None):
-    campo = "vencimento"
+def escolher_periodo(prefixo, hoje, *, coluna_agenda=None, caixa=False):
+    campo = "movimento" if caixa else "vencimento"
     if coluna_agenda is not None:
         area = coluna_agenda
     else:
         ref, area = st.columns(2)
-        campo = ref.selectbox("Data de referência", [k for k in DATAS if k != "vencimento"],
+        campo = ref.selectbox("Data de referência", [k for k in DATAS if k not in ("vencimento", "movimento")],
                              format_func=DATAS.get, key=prefixo + "_campo")
     opcoes = intervalos(hoje)
-    escolha = area.selectbox("Período de vencimento" if coluna_agenda is not None else "Período",
+    titulo = "Período de movimento" if caixa else "Período de vencimento"
+    escolha = area.selectbox(titulo if coluna_agenda is not None else "Período",
                              ["Todo o período", *opcoes, "Personalizado", "Sem data"],
                              key=prefixo + "_periodo")
     if escolha == "Personalizado":
@@ -47,6 +43,46 @@ def baixar_selecao(viagens, despesas, descricao, prefixo):
     st.download_button("Excel da seleção", data=excel_selecao(viagens, despesas, descricao),
                        file_name=f"FAEG_{prefixo}_{hoje_local():%Y%m%d}.xlsx", mime=MIME_XLSX,
                        key=f"dl_excel_{prefixo}", width="stretch", on_click="ignore")
+
+
+def exibir_caixa(hoje, abrir):
+    from sqlalchemy.exc import SQLAlchemyError
+    from faeg_app import caixa
+    st.caption("Entradas na data do recebimento e cancelamentos na data do registro de cancelamento. "
+               "Para selecionar fretes pela data da viagem, use o Painel Geral.")
+    try:
+        with abrir() as db:
+            registros = caixa.consultar(db)
+    except (SQLAlchemyError, OSError):
+        st.warning("Caixa indisponível. Atualize os dados antes de conferir os valores.")
+        return
+    a, b = st.columns(2)
+    nomes = {r.contratante: f"#{r.contratante} · {r.razao_social}" for r in registros}
+    cliente = a.selectbox("Contratante do pagamento", [None, *sorted(nomes, key=nomes.get)],
+                          format_func=lambda k: nomes.get(k, "Todos"), key="caixa_cliente")
+    periodo = escolher_periodo("caixa", hoje, coluna_agenda=b, caixa=True)
+    if not periodo:
+        return
+    itens = caixa.movimentos(registros, periodo, cliente)
+    if any(r.cancelado and not r.data_cancelamento and (cliente is None or r.contratante == cliente) for r in registros):
+        st.warning("Há cancelamentos sem data. Consulte Sem data e confira os registros antes de fechar o caixa.")
+    if not itens:
+        st.info("Nenhuma movimentação para esta seleção.")
+        return
+    descricao = f"{periodo.descricao} · {nomes.get(cliente, 'Todos os contratantes')}"
+    entrada, cancelado, liquido = caixa.totais(itens)
+    exibir_indicadores([("Entradas", moeda(entrada)), ("Cancelamentos", moeda(cancelado)),
+                        ("Líquido dos registros", moeda(liquido))])
+    st.caption("Cada pagamento conjunto entra uma vez. A composição detalha as parcelas por frete. "
+               "Cancelar a viagem preserva o recebimento. Cancelar o registro não comprova devolução bancária.")
+    if any(m.alerta for m in itens):
+        st.warning("Há movimentações a conferir. Os valores dessas linhas ficam fora dos totais.")
+    st.dataframe(caixa.linhas(itens), hide_index=True, width="stretch")
+    c, d = st.columns(2)
+    c.download_button("PDF do caixa", caixa.pdf(itens, descricao), file_name=f"FAEG_Caixa_{hoje:%Y%m%d}.pdf",
+                      mime="application/pdf", key="dl_pdf_caixa", width="stretch", on_click="ignore")
+    d.download_button("Excel do caixa", caixa.excel(itens, descricao), file_name=f"FAEG_Caixa_{hoje:%Y%m%d}.xlsx",
+                      mime=MIME_XLSX, key="dl_xlsx_caixa", width="stretch", on_click="ignore")
 
 
 def exibir_agenda(viagens, hoje):

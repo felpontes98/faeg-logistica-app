@@ -12,7 +12,7 @@ from faeg_app.versao import identificacao
 
 
 def test_versao_identificavel():
-    assert re.fullmatch(r"F03 · v1\.3\.7 · [a-f0-9]{12}", identificacao())
+    assert re.fullmatch(r"F03 · v1\.3\.8 · [a-f0-9]{12}", identificacao())
 
 
 def test_viacep_envia_somente_o_cep(monkeypatch):

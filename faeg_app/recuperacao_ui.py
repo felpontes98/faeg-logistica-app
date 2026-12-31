@@ -1,5 +1,5 @@
 """Controles para proteção da ficha. Os callbacks só enfileiram intenções."""
-from datetime import timezone
+from faeg_app.horario import em_brasilia
 
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
@@ -9,7 +9,6 @@ from faeg_app import recuperacao as copias
 from faeg_app.core import ha_edicao, limpar_widgets_viagem, memorizar_ficha
 from faeg_app.gravacao import Conflito, PENDENTE
 from faeg_app.vinculos import CAMPOS, renovar_contexto
-from faeg_app.virada import BRASILIA
 
 ROTULOS = {
     **CAMPOS, "id_viagem_label": "Código", "id_frete": "Frete", "data_op": "Data da operação",
@@ -23,7 +22,7 @@ ROTULOS = {
 
 
 def _brasilia(ref):
-    return ref["atualizado"].replace(tzinfo=timezone.utc).astimezone(BRASILIA)
+    return em_brasilia(ref["atualizado"])
 
 
 def preferencias():

@@ -14,11 +14,25 @@ Abra o mesmo endereço no navegador ou use o [aplicativo Android](android/README
 
 O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa retomar. Após uma queda de conexão, confira se o registro já foi gravado antes de repetir a ação.
 
+## Datas e gravações em revisão
+
+A revisão isolada exige um usuário de aplicação com permissões restritas para a V024. Confira o [guia de execução](docs/guia_execucao.md) antes da homologação. O painel separa o horário da leitura dos fretes do horário da consulta de protocolos. O bloco de cópia contém só os dez caracteres do protocolo.
+
+A v1.3.8 inclui mapas de trajetos nas etapas 2 e 10, com endereços revisados, caminhos alternativos, duração e distância por trecho. A consulta ao Geoapify depende de uma ação do operador e de configuração privada no servidor. Fichas, saídas, recebimentos, despesas, cancelamentos e relatórios usam o dia de Brasília (UTC−3). A data escolhida manualmente é preservada. Os instantes técnicos continuam registrados em UTC.
+
+Se a conexão cair ao salvar, consulte o resultado na própria aba ou abra **Painel inicial → Minhas gravações** com a mesma conta. Confira a operação, o protocolo e o horário de Brasília. Use **Atualizar painel** para consultar de novo. A lista mostra as dez últimas operações manuais e as pendências da conta neste ambiente. Para localizar uma anterior, informe os dez caracteres em **Consultar protocolo**.
+
+- **Confirmada** indica que o banco gravou a operação. Não a envie de novo. Para ver alterações ou cancelamentos posteriores, abra a consulta do frete.
+- **Desfeita** indica que aquela tentativa não foi concluída. Confira o lançamento atual e os demais protocolos antes de tentar novamente.
+- **Em conferência** significa que o resultado ainda é incerto. Não repita a operação. Consulte novamente e, se a situação persistir, peça a conferência do histórico ao responsável.
+
+A falta de um protocolo não prova que uma operação falhou. Não há reenvio automático. Uma confirmação não restaura a tela de outra sessão. As cópias automáticas de preenchimento são independentes.
+
 ## Painel e recuperação da ficha
 
 O painel inicial mostra coletas e entregas de hoje e pendências de datas anteriores, viagens em transporte e valores em aberto. Use **Atualizar painel** para consultar alterações feitas por outro operador. As 11 etapas continuam no menu lateral.
 
-A opção **Recuperação automática** começa ligada em cada sessão da produção liberada. No ambiente histórico da virada, as cópias ficam pausadas para preservar a conferência. A recuperação guarda as alterações da ficha de viagem recebidas pelo servidor, inclusive saídas e despesas provisórias já adicionadas. Aguarde a confirmação na lateral antes de fechar a aba. Texto ainda em digitação, cadastros, anexos e operações de recebimento ficam de fora. Desligar a opção pausa novas cópias.
+A opção **Recuperação automática** começa ligada em cada sessão liberada. A candidata usa [liberação manual](docs/guia_execucao.md#liberação-manual-da-faeg) para o novo banco oficial. Abertura e gravações dependem da conferência do destino, sem horário automático. A recuperação guarda as alterações da ficha de viagem recebidas pelo servidor, inclusive saídas e despesas provisórias já adicionadas. Aguarde a confirmação na lateral antes de fechar a aba. Texto ainda em digitação, cadastros, anexos e operações de recebimento ficam de fora. Desligar a opção pausa novas cópias.
 
 Em uma viagem nova, os números da viagem e do frete são provisórios até o primeiro salvamento. Use os identificadores confirmados na consulta da viagem salva.
 
@@ -67,11 +81,11 @@ As saídas e os odômetros são registrados na **etapa 2**. A **etapa 8** usa es
 | Relatórios | PDF e Excel |
 | Testes | pytest e GitHub Actions |
 
-A aplicação possui 11 módulos de interface em [`faeg_app/pages/`](faeg_app/pages/), serviços compartilhados em [`faeg_app/`](faeg_app/), componentes de operação em [`views/`](views/) e regras de persistência em [`database/`](database/). O modelo de dados contém **22 tabelas ORM**.
+A aplicação possui 11 módulos de interface em [`faeg_app/pages/`](faeg_app/pages/), serviços compartilhados em [`faeg_app/`](faeg_app/), componentes de operação em [`views/`](views/) e regras de persistência em [`database/`](database/). O modelo de dados contém **23 tabelas ORM**.
 
 ## Instalação local
 
-Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 22 tabelas e conferir as migrações da [V018](docs/V018_plano.md) à [V023](docs/V023_copias_preenchimento.sql). A aplicação interrompe o carregamento se a estrutura for incompatível.
+Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 23 tabelas e conferir as migrações da [V018](docs/V018_plano.md) à [V024](docs/V024_registros_gravacao.sql). A aplicação interrompe o carregamento se a estrutura for incompatível.
 
 No Windows, abra o PowerShell na raiz do projeto.
 

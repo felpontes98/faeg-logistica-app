@@ -1,6 +1,6 @@
-# Modelo entidade-relacionamento — 22 tabelas
+# Modelo entidade-relacionamento — 23 tabelas
 
-O diagrama deriva das classes em [`database/models.py`](../../database/models.py), com as chaves e os relacionamentos principais. Inclui todas as 22 tabelas, embora nem todos os atributos e FKs opcionais estejam desenhados para preservar a legibilidade.
+O diagrama deriva das classes em [`database/models.py`](../../database/models.py), com as chaves e os relacionamentos principais. Inclui todas as 23 tabelas, embora nem todos os atributos e FKs opcionais estejam desenhados para preservar a legibilidade.
 
 ```mermaid
 erDiagram
@@ -124,6 +124,16 @@ erDiagram
         int id_trecho PK
         int id_saida FK
         decimal km_planejado
+    }
+    REGISTROS_GRAVACAO {
+        varchar codigo PK
+        varchar titular
+        varchar destino
+        varchar operacao
+        int referencia
+        datetime instante
+        varchar xid
+        varchar situacao
     }
     COPIAS_PREENCHIMENTO {
         string codigo PK

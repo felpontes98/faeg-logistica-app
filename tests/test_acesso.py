@@ -96,7 +96,7 @@ def test_sem_https_externo_nao_libera():
         configurar(modelo)
 
 
-def test_calendario_apenas_na_instalacao_faeg(monkeypatch):
+def test_identifica_retorno_da_instalacao_faeg(monkeypatch):
     from faeg_app import acesso
     from unittest.mock import MagicMock
     monkeypatch.setattr("importlib.util.find_spec", lambda nome: True)

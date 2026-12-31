@@ -1,4 +1,4 @@
-"""Gravações da interface. Sem alterações no esquema e sem reenvio automático."""
+"""Gravações da interface com consulta do resultado, sem reenvio automático."""
 from contextlib import contextmanager
 from functools import wraps
 
@@ -8,6 +8,10 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 class Conflito(ValueError):
     """Mensagem operacional que pode ser mostrada ao usuário."""
+
+
+class GravacaoBloqueada(Conflito):
+    """O controle manual impediu a transação antes do COMMIT."""
 
 
 class EdicaoDesatualizada(Conflito):
@@ -67,10 +71,16 @@ def _destino(engine):
 
 
 def resultado(engine, pedido):
-    """Consultamos somente o XID que o servidor atribuiu a esta transação."""
-    if not pedido.get("xid") or pedido["destino"] != _destino(engine):
+    """Em dúvida, manter a pendência. Nunca inferir falha pela falta de um registro."""
+    if pedido["destino"] != _destino(engine):
         return None
     try:
+        if pedido.get("codigo"):
+            from faeg_app import registros
+            situacao = registros.consultar(engine, pedido["titular"], pedido["codigo"])
+            return {"confirmada": "committed", "desfeita": "aborted"}.get(situacao)
+        if not pedido.get("xid"):
+            return None
         with engine.connect() as conn:
             return conn.scalar(text("SELECT pg_xact_status(CAST(:xid AS xid8))"),
                                {"xid": pedido["xid"]})
@@ -78,7 +88,7 @@ def resultado(engine, pedido):
         return None
 
 
-def confirmar(db, estado, **apos_confirmacao):
+def confirmar(db, estado, *, operacao=None, referencia=None, **apos_confirmacao):
     """Capturar o resultado antes do COMMIT. Nunca repetir uma escrita incerta."""
     if estado.get(PENDENTE):
         raise Conflito(AVISO)
@@ -88,9 +98,12 @@ def confirmar(db, estado, **apos_confirmacao):
     postgres = engine.dialect.name == "postgresql"
     xid = db.scalar(text("SELECT pg_current_xact_id()::text")) if postgres else None
     pedido = dict(xid=xid, destino=_destino(engine), aplicar=apos_confirmacao)
+    if operacao and estado.get("_conta_faeg"):
+        from faeg_app import registros
+        registros.preparar(db, estado, pedido, operacao, referencia)
     try:
         db.commit()
-    except IntegrityError:
+    except (GravacaoBloqueada, IntegrityError):
         raise
     except Exception:
         # Um erro no retorno do COMMIT não significa que a escrita falhou.
@@ -108,17 +121,36 @@ def confirmar(db, estado, **apos_confirmacao):
     estado.update(apos_confirmacao)
 
 
+def exibir_protocolo(st, protocolo):
+    """O botão nativo de cópia do Streamlit recebe apenas o código público curto."""
+    st.code(protocolo[:10], language=None)
+
+
 def controles_pendencia(st):
     if st.session_state.get(PENDENTE):
         st.button("Consultar resultado da gravação", key="consultar_gravacao",
                   help="Apenas consulta a transação anterior, sem repetir a gravação.")
-        st.caption("Se a dúvida persistir, peça ao responsável para conferir o histórico.")
+        if st.session_state[PENDENTE].get("codigo"):
+            protocolo = st.session_state[PENDENTE]["codigo"][:10]
+            st.caption(f"Protocolo {protocolo} · Consulte Minhas gravações no painel com a mesma conta, "
+                       "inclusive em outro dispositivo.")
+            exibir_protocolo(st, protocolo)
+        else:
+            st.caption("Sem protocolo disponível. A ausência de um código não comprova falha.")
+        st.caption("Quem iniciou o lançamento deve conferir o histórico. Se a dúvida persistir, "
+                   "procure o responsável da operação ou, para pagamentos e despesas, o financeiro.")
 
 
 def verificar_pendencia(st, engine):
     pedido = st.session_state.get(PENDENTE)
     if not pedido:
         return
+    if pedido.get("titular"):
+        from faeg_app.registros import titular
+        if not st.session_state.get("_conta_faeg") or pedido["titular"] != titular(st.session_state):
+            st.warning("A gravação pertence a outra conta. Entre novamente para conferir.")
+            st.stop()
+            return
     situacao = resultado(engine, pedido)
     if situacao not in ("committed", "aborted"):
         st.warning(AVISO)

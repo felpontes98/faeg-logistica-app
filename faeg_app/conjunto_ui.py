@@ -1,5 +1,5 @@
 """Etapa 4. Lançamento único e consulta do comprovante dos fretes vinculados."""
-from datetime import date
+from faeg_app.horario import hoje_local
 from hashlib import sha256
 
 import streamlit as st
@@ -63,7 +63,8 @@ def _detalhe(abrir, numero, viagem=None, permitir_cancelar=False):
                          disabled=len(motivo.strip()) < 6):
                 with g.escrita(abrir, st.session_state) as db:
                     cancelar_conjunto(db, numero, viagem, revisao, motivo)
-                    g.confirmar(db, st.session_state, _conjunto_n=_proximo())
+                    g.confirmar(db, st.session_state, operacao="cancelar_conjunto", referencia=numero,
+                                _conjunto_n=_proximo())
                 g.limpar_consultas()
                 st.toast("Recebimento cancelado. Histórico preservado.")
                 st.rerun()
@@ -110,7 +111,7 @@ def painel(abrir, prefixo):
         total = centavos(a.number_input("Total recebido (R$)", min_value=0.01, max_value=9999999999.99,
                                         value=None, placeholder="0,00", format="%.2f", key=k+"total"))
         forma = b.selectbox("Forma de pagamento", FORMAS, key=k+"forma")
-        dia = c.date_input("Data do recebimento", value=date.today(), format="DD/MM/YYYY", key=k+"data")
+        dia = c.date_input("Data do recebimento", value=hoje_local(), format="DD/MM/YYYY", key=k+"data")
         a, b = st.columns(2)
         ref = a.text_input("Referência do pagamento", placeholder="ID da transação ou referência única",
                            max_chars=120, key=k+"referencia").strip()
@@ -176,7 +177,8 @@ def painel(abrir, prefixo):
             try:
                 with g.escrita(abrir, estado) as db:
                     numero = registrar_conjunto(db, cliente, itens, valores, total, dia, forma, ref, anexo, obs)
-                    g.confirmar(db, estado, _conjunto_n=_proximo(), _conjunto_ultimo=(prefixo, numero))
+                    g.confirmar(db, estado, operacao="conjunto", referencia=numero,
+                                _conjunto_n=_proximo(), _conjunto_ultimo=(prefixo, numero))
             except g.Conflito as erro:
                 estado.pop("_conjunto_revisao", None)
                 if estado.get(g.PENDENTE):
