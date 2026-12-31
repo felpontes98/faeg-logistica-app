@@ -138,6 +138,15 @@ def identificar():
             transform:translateX(-50%);background:#ffcd52;color:#192d3b;font:bold 12px system-ui;
             padding:5px 13px;border-radius:6px;letter-spacing:1px;pointer-events:none;}
         [data-testid="stSidebar"] {border-right: 4px solid #ffcd52 !important;}
+        @media (max-width: 48rem) {
+            /* Reservar uma linha abaixo da barra, inclusive para o administrador. */
+            [data-testid="stHeader"]::after {
+                top:100%;left:0;transform:none;width:100%;padding:0;
+                line-height:18px;text-align:center;border-radius:0;font-size:11px;
+            }
+            [data-testid="stMain"] {scroll-padding-top:5rem !important;}
+            [data-testid="stMainBlockContainer"] {padding-top:4.6rem !important;}
+        }
         </style>
         <div role="status" style="background:#fff1c5;color:#563a00;padding:9px 14px;
           border-left:4px solid #c08309;border-radius:6px;font-size:14px;">
