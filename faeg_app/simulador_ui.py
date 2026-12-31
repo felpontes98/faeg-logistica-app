@@ -5,7 +5,7 @@ from hashlib import sha256
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from faeg_app import agenda, peso, planejamento, simulador as sim
 from faeg_app.formatacao import numero
 from faeg_app.horario import agora_local, hoje_local

@@ -2,7 +2,7 @@
 from hashlib import sha256
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import Viagem
 from faeg_app import mapas, planejamento
 from faeg_app.core import situacao_operacional

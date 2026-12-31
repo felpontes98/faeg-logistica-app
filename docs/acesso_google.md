@@ -18,7 +18,7 @@ Exemplo ilustrativo, sem permissões e sem chaves válidas.
 
 ```toml
 [auth]
-redirect_uri = "https://testefaeg.streamlit.app/oauth2callback"
+redirect_uri = "https://faegsolucoes.streamlit.app/oauth2callback"
 cookie_secret = "<chave aleatória forte e exclusiva do ambiente>"
 
 [auth.google]
@@ -47,3 +47,13 @@ Quem já entrou pode consultar **Etapas → Identificador da minha conta** para 
 O [guia do Streamlit](https://docs.streamlit.io/develop/tutorials/authentication/google) descreve o registro do cliente. Consulte os critérios de [validação de identidade do Google](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), a [privacidade do aplicativo](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app) e o [comportamento de saída](https://docs.streamlit.io/develop/api-reference/user/st.logout).
 
 A ilustração vetorial em `assets/estrada.svg` foi criada para a interface da FAEG. Substitua o arquivo mantendo a proporção de 800 por 625 para preservar o enquadramento. A marca FAEG e o ícone oficial do [botão de entrada do Google](https://developers.google.com/identity/branding-guidelines) ficam em arquivos separados. A licença da fonte Google Sans fica em [licenses](../licenses/GoogleSans-OFL.txt).
+
+## Operação e testes no aplicativo privado
+
+As duas entradas compartilham as mesmas permissões do Streamlit e do Google. Mantenha o cliente local de desenvolvimento separado. No cliente web, autorize apenas o retorno do subdomínio vigente. Retire qualquer endereço que a organização deixar de controlar.
+
+- A página inicial pede a escolha do ambiente. Fretes reais devem usar **Entrar no oficial**.
+- O [link de testes](https://faegsolucoes.streamlit.app/?ambiente=teste) seleciona a homologação. Se o login remover o parâmetro, selecione **Entrar em testes**. Verifique a faixa amarela antes de preencher. Para usar os dois ambientes, abra abas distintas.
+- A conexão oficial continua na configuração principal. A seção privada `ambiente_teste` exige `url` com o driver PostgreSQL psycopg, validação completa de TLS, canal autenticado e papel exclusivo de homologação. Ela possui os próprios campos `servidor`, `porta`, `banco`, `usuario`, `backup_sha256` e `liberada`. Use o resumo do backup conferido que originou a carga. Nunca publique credenciais nem arquivos da base.
+- O histórico de teste é uma cópia independente. Antes de renovar a cópia, interrompa as sessões de teste, preserve um backup do destino e valide a restauração descartável. Confira registros, vínculos, esquema, acessos e próximas numerações. Atualize a referência da carga, encerre sessões antigas e reabra a homologação. Nunca sincronize lançamentos de teste de volta para produção.
+- Serviços de CEP e mapas continuam externos nos dois ambientes. Consulte apenas os endereços necessários e revise os dados antes de enviar.

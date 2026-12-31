@@ -3,6 +3,7 @@ from faeg_app.horario import hoje_local
 from hashlib import sha256
 
 import streamlit as st
+from faeg_app.ambientes import arquivo as nome_download
 
 from database.models import RecebimentoConjunto, RecebimentoFrete
 from faeg_app import comprovantes, gravacao as g
@@ -49,7 +50,7 @@ def _detalhe(abrir, numero, viagem=None, permitir_cancelar=False):
         if grupo.arquivo:
             ext = comprovantes.FORMATOS[grupo.tipo_arquivo]
             st.download_button("Baixar comprovante", data=grupo.arquivo, mime=grupo.tipo_arquivo,
-                               file_name=f"faeg-recebimento-{numero}.{ext}", on_click="ignore",
+                               file_name=nome_download(f"faeg-recebimento-{numero}.{ext}"), on_click="ignore",
                                key=f"rec_comprovante_{viagem}_{numero}", icon=":material/download:")
         else:
             st.caption("Sem anexo.")

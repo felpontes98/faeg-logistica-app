@@ -1,7 +1,7 @@
 """Avisos e ações de conferência da viagem em edição."""
 import streamlit as st
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import Viagem
 from faeg_app import conferencia
 from faeg_app.core import _mudar_aba_callback, carregar_recebimentos_viagem, formatar_rotulo_cliente

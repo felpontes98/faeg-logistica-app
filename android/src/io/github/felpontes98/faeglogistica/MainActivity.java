@@ -9,7 +9,7 @@ import android.os.Bundle;
 
 /** A autenticação e os dados permanecem no navegador escolhido pelo usuário. */
 public final class MainActivity extends Activity {
-    private static final String URL = "https://testefaeg.streamlit.app/";
+    private static final String URL = "https://faegsolucoes.streamlit.app/";
     private static final String CUSTOM_TABS = "android.support.customtabs.extra.";
 
     @Override

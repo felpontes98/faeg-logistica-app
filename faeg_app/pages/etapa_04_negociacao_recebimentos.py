@@ -5,7 +5,7 @@ from faeg_app.horario import hoje_local
 import streamlit as st
 
 from faeg_app import conjunto_ui, formatacao as fmt
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import RecebimentoFrete
 from faeg_app.recebimentos import (
     assinatura, centavos, chave_aceite, conflito_pagamento, excede, preparar_formulario,

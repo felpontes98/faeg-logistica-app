@@ -9,7 +9,7 @@ from database.despesas import consultar_edicoes
 
 from database.atribuicao_despesas import atribuir_despesa_veiculo, estornar_atribuicao_veiculo
 from database.conferencia_duplicidades import procurar_semelhancas_cruzadas
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from faeg_app.gravacao import confirmar, conferir, escrita, proteger, versao
 from database.models import Abastecimento, CicloDespesa, CicloOperacional, VeiculoDespesa, ViagemDespesa
 from faeg_app.horario import hoje_local

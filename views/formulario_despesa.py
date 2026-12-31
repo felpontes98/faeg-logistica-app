@@ -6,7 +6,7 @@ from uuid import uuid4
 import streamlit as st
 
 from database.conferencia_duplicidades import COMBUSTIVEIS, procurar_semelhancas_cruzadas
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from faeg_app.gravacao import confirmar, escrita
 from database.despesas import (
     atualizar_rascunho, carregar_lancamento, editar_despesa, registrar_despesa, valores_despesa,

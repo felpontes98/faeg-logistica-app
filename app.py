@@ -20,6 +20,8 @@ provedor = Google()
 conta, vencimento = exigir_acesso(provedor)
 
 from faeg_app.virada import exigir_liberacao
+from faeg_app import ambientes
+provedor.ambiente = ambientes.escolher(provedor)
 exigir_liberacao(provedor)
 
 from faeg_app.bootstrap import exigir_esquema_compativel
@@ -42,12 +44,13 @@ from faeg_app.pages.etapa_10_consultas import render as render_etapa_10
 from faeg_app.pages.etapa_11_cadastros import render as render_etapa_11
 
 # As migrações são manuais. Bloquear a abertura antes de ler as fichas.
-from database.connection import engine
+engine = ambientes.motor_atual()
 from faeg_app.gravacao import controles_pendencia, verificar_pendencia
 
 exigir_esquema_compativel()
 verificar_pendencia(st, engine)
 aplicar_tema()
+ambientes.identificar()
 
 from faeg_app.recuperacao_ui import processar_pedido, proteger_ficha
 from faeg_app.painel import exibir_inicio

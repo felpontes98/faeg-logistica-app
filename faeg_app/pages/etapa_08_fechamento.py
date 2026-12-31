@@ -4,7 +4,7 @@ from html import escape
 import streamlit as st
 from faeg_app import formatacao as fmt
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from faeg_app.recebimentos import centavos, excede
 from database.models import Viagem
 from faeg_app.core import (

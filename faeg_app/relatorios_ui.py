@@ -2,6 +2,7 @@
 from faeg_app.horario import hoje_local
 
 import streamlit as st
+from faeg_app.ambientes import arquivo as nome_download
 
 from faeg_app import formatacao as fmt
 from faeg_app.agenda_recebimentos import montar_agenda
@@ -41,7 +42,7 @@ def escolher_periodo(prefixo, hoje, *, coluna_agenda=None, caixa=False):
 
 def baixar_selecao(viagens, despesas, descricao, prefixo):
     st.download_button("Excel da seleção", data=excel_selecao(viagens, despesas, descricao),
-                       file_name=f"FAEG_{prefixo}_{hoje_local():%Y%m%d}.xlsx", mime=MIME_XLSX,
+                       file_name=nome_download(f"FAEG_{prefixo}_{hoje_local():%Y%m%d}.xlsx"), mime=MIME_XLSX,
                        key=f"dl_excel_{prefixo}", width="stretch", on_click="ignore")
 
 
@@ -79,9 +80,9 @@ def exibir_caixa(hoje, abrir):
         st.warning("Há movimentações a conferir. Os valores dessas linhas ficam fora dos totais.")
     st.dataframe(caixa.linhas(itens), hide_index=True, width="stretch")
     c, d = st.columns(2)
-    c.download_button("PDF do caixa", caixa.pdf(itens, descricao), file_name=f"FAEG_Caixa_{hoje:%Y%m%d}.pdf",
+    c.download_button("PDF do caixa", caixa.pdf(itens, descricao), file_name=nome_download(f"FAEG_Caixa_{hoje:%Y%m%d}.pdf"),
                       mime="application/pdf", key="dl_pdf_caixa", width="stretch", on_click="ignore")
-    d.download_button("Excel do caixa", caixa.excel(itens, descricao), file_name=f"FAEG_Caixa_{hoje:%Y%m%d}.xlsx",
+    d.download_button("Excel do caixa", caixa.excel(itens, descricao), file_name=nome_download(f"FAEG_Caixa_{hoje:%Y%m%d}.xlsx"),
                       mime=MIME_XLSX, key="dl_xlsx_caixa", width="stretch", on_click="ignore")
 
 
@@ -131,8 +132,8 @@ def exibir_agenda(viagens, hoje):
                  column_config={"Vencimento": st.column_config.DateColumn(format="DD/MM/YYYY")})
     pdf, excel = st.columns(2)
     pdf.download_button("PDF da agenda", pdf_agenda(itens, descricao),
-                        file_name=f"FAEG_Agenda_{hoje:%Y%m%d}.pdf", mime="application/pdf",
+                        file_name=nome_download(f"FAEG_Agenda_{hoje:%Y%m%d}.pdf"), mime="application/pdf",
                         key="dl_agenda_pdf", width="stretch", on_click="ignore")
     excel.download_button("Excel da agenda", excel_agenda(itens, descricao),
-                          file_name=f"FAEG_Agenda_{hoje:%Y%m%d}.xlsx", mime=MIME_XLSX,
+                          file_name=nome_download(f"FAEG_Agenda_{hoje:%Y%m%d}.xlsx"), mime=MIME_XLSX,
                           key="dl_agenda_excel", width="stretch", on_click="ignore")

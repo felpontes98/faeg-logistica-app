@@ -107,3 +107,5 @@ def test_identifica_retorno_da_instalacao_faeg(monkeypatch):
     assert google.consultar()[0] and not google.virada_faeg
     modelo["auth"]["redirect_uri"] = "https://testefaeg.streamlit.app/oauth2callback"
     assert google.consultar()[0] and google.virada_faeg
+    modelo["auth"]["redirect_uri"] = "https://faegsolucoes.streamlit.app/oauth2callback"
+    assert google.consultar()[0] and google.virada_faeg

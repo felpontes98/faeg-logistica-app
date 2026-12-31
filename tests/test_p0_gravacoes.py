@@ -28,7 +28,7 @@ def test_indice_sqlite_integro():
 def test_revogacao_nao_reutiliza_sucesso_e_pode_tentar_de_novo(monkeypatch, tmp_path):
     motor = create_engine("sqlite:///" + (tmp_path / "ficticio.db").as_posix())
     Base.metadata.create_all(motor)
-    monkeypatch.setattr(bootstrap, "engine", motor)
+    monkeypatch.setattr(bootstrap, "motor_atual", lambda: motor)
     bootstrap._verificar_colunas.clear()
     try:
         app = AppTest.from_string("""

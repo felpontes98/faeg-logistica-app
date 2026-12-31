@@ -4,7 +4,7 @@ from html import escape
 import streamlit as st
 from faeg_app import formatacao as fmt
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import Cliente, Fornecedor, Local, Motorista, Veiculo
 from sqlalchemy.exc import IntegrityError
 from faeg_app.cadastros import (

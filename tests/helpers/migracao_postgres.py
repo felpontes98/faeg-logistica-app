@@ -314,3 +314,70 @@ def test_protocolo_em_aberto_nao_autoriza_reenvio(caso):
     assert registros.por_protocolo(c.segundo, s2, item.codigo[:10])[1] == "desfeita"
     c.pix(outra, s2)
     assert c.baixas() == [120]
+
+
+def test_duas_bases_mesma_conta_cache_e_gravacao(ambiente, request, monkeypatch):
+    """Roda em cluster descartável. Duas threads no mesmo processo Streamlit."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, local
+    from faeg_app import ambientes, core
+
+    admin, motor, segundo = ambiente
+    cluster = request.config.faeg_teste_pg
+    assert cluster.url.host == "127.0.0.1" and cluster.url.database == "postgres"
+    senha = secrets.token_hex(24)
+    with cluster.connect().execution_options(isolation_level="AUTOCOMMIT") as cx:
+        cx.exec_driver_sql("CREATE DATABASE faeg_homologacao TEMPLATE template0")
+        cx.exec_driver_sql("REVOKE ALL ON DATABASE faeg_homologacao FROM PUBLIC")
+        cx.exec_driver_sql(f"CREATE ROLE faeg_app_homologacao LOGIN PASSWORD '{senha}'")
+        cx.exec_driver_sql("GRANT CONNECT ON DATABASE faeg_homologacao TO faeg_app_homologacao")
+    dono = create_engine(admin.url.set(database="faeg_homologacao"))
+    url = dono.url.set(username="faeg_app_homologacao", password=senha)
+    Base.metadata.create_all(dono)
+    with dono.begin() as cx:
+        for cmd in ["REVOKE ALL ON SCHEMA public FROM PUBLIC",
+                    "GRANT USAGE ON SCHEMA public TO faeg_app_homologacao",
+                    "GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO faeg_app_homologacao",
+                    "GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO faeg_app_homologacao"]:
+            cx.exec_driver_sql(cmd)
+        cx.execute(Cliente.__table__.insert(), dict(razao_social="Somente ensaio", cnpj_cpf="FICT-BASE"))
+
+    def cfg(u, h):
+        return dict(servidor=u.host, porta=u.port, banco=u.database, usuario=u.username,
+                    liberada=True, backup_sha256=h*64)
+    tela = local()
+    config = dict(migracao_manual=cfg(motor.url, "a"), ambiente_teste=dict(cfg(url, "b"),
+                  url=url.render_as_string(hide_password=False)))
+    monkeypatch.setattr(ambientes, "st", tela)
+    monkeypatch.setattr(v, "st", tela)
+    monkeypatch.setattr(conexoes, "engine", motor)
+    monkeypatch.setattr(conexoes, "SessionLocal", sessionmaker(motor, autoflush=False))
+    barreira = Barrier(2, timeout=10)
+
+    def conferir_aba(fase):
+        tela.secrets = config
+        tela.session_state = {"_conta_faeg": "ficticia"}
+        v.exigir_liberacao(SimpleNamespace(virada_faeg=True, ambiente=fase))
+        assert tela.session_state["_periodo_faeg"] == fase
+        assert ambientes.motor_atual().url.database == ("faeg_oficial" if fase == "producao" else "faeg_homologacao")
+        barreira.wait()
+        for _ in range(20):
+            itens = core.carregar_listas_base()[2]
+            assert ("Somente ensaio" in [c["razao_social"] for c in itens]) == (fase == "homologacao")
+        with ambientes.sessao() as s:
+            s.add(Cliente(razao_social=fase, cnpj_cpf="FICT-DOIS"))
+            s.commit()
+        barreira.wait()
+        with ambientes.sessao() as s:
+            assert s.scalar(select(Cliente.razao_social).where(Cliente.cnpj_cpf == "FICT-DOIS")) == fase
+        return True
+
+    core.carregar_listas_base.clear()
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            assert all(executor.map(conferir_aba, ["producao", "homologacao"]))
+    finally:
+        core.carregar_listas_base.clear()
+        ambientes._segundo_banco(url)[0].dispose()
+        ambientes._segundo_banco.cache_clear()
+        dono.dispose()

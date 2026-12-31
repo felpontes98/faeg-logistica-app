@@ -4,7 +4,7 @@ from faeg_app.horario import em_brasilia
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from faeg_app import recuperacao as copias
 from faeg_app.core import ha_edicao, limpar_widgets_viagem, memorizar_ficha
 from faeg_app.gravacao import Conflito, PENDENTE

@@ -23,7 +23,8 @@ def _autorizacao(url, oficial):
     """A configuração atesta o backup já restaurado e conferido pelo responsável."""
     if "virada_2027" in st.secrets:
         return None
-    preparo = st.secrets.get("migracao_manual")
+    secao = "ambiente_teste" if not oficial and "ambiente_teste" in st.secrets else "migracao_manual"
+    preparo = st.secrets.get(secao)
     if not preparo or preparo.get("liberada") is not True:
         return None
     banco, usuario = OFICIAL if oficial else HOMOLOGACAO
@@ -110,13 +111,23 @@ def _bloquear(provedor):
 def exigir_liberacao(provedor):
     """Chamar depois da autenticação e antes de consultar fichas ou protocolos."""
     estado = st.session_state
-    oficial = provedor.virada_faeg
+    escolha = getattr(provedor, "ambiente", None)
+    if escolha is not None and (
+        not provedor.virada_faeg or escolha not in ("producao", "homologacao")
+        or "ambiente_teste" not in st.secrets
+        or estado.get("_periodo_faeg") not in (None, escolha)
+    ):
+        return _bloquear(provedor)
+    oficial = provedor.virada_faeg and escolha != "homologacao"
     autorizado = False
     try:
         from database.connection import SessionLocal, engine
         if (not oficial and not gerenciado(engine.url) and "_liberacao_faeg" not in estado
                 and "migracao_manual" not in st.secrets and "virada_2027" not in st.secrets):
             return  # Instalação independente, fora do fluxo da FAEG.
+        if escolha == "homologacao":
+            from faeg_app.ambientes import banco_teste
+            engine, SessionLocal = banco_teste()
         _instalar_protecao(SessionLocal)
         chave = _autorizacao(engine.url, oficial)
         vinculo = _vinculo(estado, chave)
@@ -138,3 +149,5 @@ def exigir_liberacao(provedor):
         conta = estado["_conta_faeg"]
         estado.clear()
         estado.update(_conta_faeg=conta, _periodo_faeg=fase, _liberacao_faeg=vinculo)
+    if escolha is not None:
+        estado["_duplo_faeg"] = True

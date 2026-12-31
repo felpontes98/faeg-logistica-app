@@ -1,7 +1,7 @@
 """Parâmetros de consumo pertencem ao cadastro do veículo (Etapa 11)."""
 import streamlit as st
 from faeg_app import formatacao as fmt
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import ParametroConsumoVeiculo
 from faeg_app.gravacao import confirmar, conferir, escrita, proteger, versao
 

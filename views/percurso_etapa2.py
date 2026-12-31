@@ -12,7 +12,7 @@ from faeg_app import formatacao as fmt
 from faeg_app.erros import informar_falha
 from faeg_app.gravacao import confirmar, conferir, escrita, versao, proteger, Conflito
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import Viagem, SaidaOperacional
 from database.identificacao_fretes import ciclo_existente_unico
 from database.saidas_operacionais import consultar_saidas, resumo_saidas, salvar_saida, validar_saida

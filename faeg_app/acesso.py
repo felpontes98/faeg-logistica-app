@@ -101,7 +101,8 @@ class Google:
             return None, {}
         try:
             cfg = configurar(st.secrets)
-            self.virada_faeg = urlparse(st.secrets["auth"]["redirect_uri"]).hostname == "testefaeg.streamlit.app"
+            self.virada_faeg = urlparse(st.secrets["auth"]["redirect_uri"]).hostname in (
+                "testefaeg.streamlit.app", "faegsolucoes.streamlit.app")
             return cfg, st.user.to_dict()
         except (StreamlitSecretNotFoundError, KeyError, AttributeError, ValueError, TypeError):
             return None, {}

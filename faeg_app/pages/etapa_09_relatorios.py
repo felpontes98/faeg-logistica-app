@@ -1,9 +1,10 @@
 """Etapa 9 — Indicadores, relatórios e exportações do Sistema Web FAEG."""
 import pandas as pd
 import streamlit as st
+from faeg_app.ambientes import arquivo as nome_download
 from faeg_app import formatacao as fmt
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.conferencia_duplicidades import COMBUSTIVEIS
 from database.fechamento_ciclos import consolidar_ciclos, reconciliar_resultado_gerencial
 from database.saidas_operacionais import consultar_todas_saidas, resumo_saidas
@@ -182,7 +183,7 @@ def render(ctx):
 
         st.download_button(
             "Baixar relatório da viagem (PDF)", data=pdf_bytes,
-            file_name=f"Relatorio_{id_label_ctx}.pdf", mime="application/pdf",
+            file_name=nome_download(f"Relatorio_{id_label_ctx}.pdf"), mime="application/pdf",
             width="stretch", key="dl_pdf_viagem_ativa", on_click="ignore",
         )
 
@@ -464,7 +465,7 @@ def render(ctx):
             )
             st.download_button(
                 "Baixar base completa sem filtros (.xlsx)", data=xlsx_bytes_completo,
-                file_name="Base_Completa_FAEG.xlsx", mime=MIME_XLSX, width="stretch",
+                file_name=nome_download("Base_Completa_FAEG.xlsx"), mime=MIME_XLSX, width="stretch",
                 key="dl_xlsx_base_completa", on_click="ignore",
             )
 
@@ -667,7 +668,7 @@ def _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_
     with eb1:
         st.download_button(
             "PDF da seleção", data=pdf_bi_bytes,
-            file_name=f"FAEG_Painel_{hoje:%Y%m%d}.pdf", mime="application/pdf",
+            file_name=nome_download(f"FAEG_Painel_{hoje:%Y%m%d}.pdf"), mime="application/pdf",
             width="stretch", key="dl_pdf_consolidado_bi", on_click="ignore",
         )
     with eb2:

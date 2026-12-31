@@ -2,7 +2,7 @@
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
-from database.connection import engine
+from faeg_app.ambientes import motor_atual
 from faeg_app import escala, registros
 from faeg_app.horario import agora_local, em_brasilia
 
@@ -63,7 +63,7 @@ def exibir_gravacoes():
     if not st.session_state.get("_conta_faeg"):
         return
     try:
-        itens = registros.recentes(engine, st.session_state)
+        itens = registros.recentes(motor_atual(), st.session_state)
     except (SQLAlchemyError, OSError):
         st.warning("Consulta de gravações indisponível. Não repita o lançamento. "
                    "Atualize o painel e confira o histórico com o responsável.")
@@ -85,7 +85,7 @@ def exibir_gravacoes():
             buscar = st.form_submit_button("Consultar protocolo")
         if buscar:
             try:
-                item, situacao = registros.por_protocolo(engine, st.session_state, protocolo)
+                item, situacao = registros.por_protocolo(motor_atual(), st.session_state, protocolo)
                 _exibir_registro(item, situacao, copiar=True)
             except ValueError as erro:
                 st.warning(str(erro))

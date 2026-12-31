@@ -1,6 +1,6 @@
 # FAEG Logística para Android
 
-O APK instala um ícone para abrir o [sistema restrito da FAEG](https://testefaeg.streamlit.app/) em uma aba personalizada do navegador compatível. Outros navegadores podem exibir uma aba comum. Use Android 8 ou superior, conexão à internet e a conta autorizada. Instale apenas a cópia assinada fornecida pela FAEG e confira o SHA-256 recebido por um canal confiável.
+O APK instala um ícone para abrir o [sistema restrito da FAEG](https://faegsolucoes.streamlit.app/) em uma aba personalizada do navegador compatível. Outros navegadores podem exibir uma aba comum. Use Android 8 ou superior, conexão à internet e a conta autorizada. Instale apenas a cópia assinada fornecida pela FAEG e confira o SHA-256 recebido por um canal confiável.
 
 A versão web, no diretório principal, atende às 11 etapas no computador e no celular. O APK não mantém outra base nem armazena senhas. O navegador cuida da sessão e dos arquivos baixados. Ao sair em aparelho compartilhado, encerre a sessão e remova os arquivos locais. Uma ficha em edição pode ser perdida ao fechar o navegador.
 
@@ -18,3 +18,7 @@ Atualizações da ficha web chegam pelo mesmo endereço. Gere outro APK se mudar
 - Confira a entrada com conta autorizada, o retorno do login e a identificação da versão web na barra lateral.
 - Percorra as 11 etapas em ambiente de teste com dados fictícios. Confira o teclado, a rotação, a perda de conexão e a retomada de um rascunho.
 - Confira a abertura de PDF e Excel de teste e o retorno à ficha. Evite usar dados de produção para homologação.
+
+## Dois instaladores
+
+O pacote oficial mantém a identidade anterior e usa o novo subdomínio. Para criar o segundo instalador, execute `python android/build.py --teste`. O arquivo FAEG-Testes.apk tem pacote próprio com sufixo .teste, ícone amarelo e link com ambiente=teste. Os dois dependem do mesmo login privado. Se a autenticação voltar à página inicial, escolha o ambiente e confira a identificação antes de preencher.

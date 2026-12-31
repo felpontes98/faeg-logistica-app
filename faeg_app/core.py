@@ -15,7 +15,7 @@ from faeg_app import formatacao as fmt
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import por_base, sessao as SessionLocal
 from faeg_app import agenda, coleta, peso, rotas, vinculos
 from faeg_app.controle_financeiro import EM_REVISAO, conferir_contrato
 from faeg_app.gravacao import (
@@ -459,8 +459,8 @@ def _dados_local(local):
 # ==============================================================================
 # CACHE DE DADOS PARA NAVEGAÇÃO INSTANTÂNEA, CONSULTAS E EXPORTAÇÃO COMPLETA
 # ==============================================================================
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_listas_base():
+@por_base
+def carregar_listas_base(ambiente):
     """Carrega todos os cadastros e viagens em memória."""
     with SessionLocal() as session:
         motoristas = [
@@ -540,8 +540,8 @@ def carregar_listas_base():
     return motoristas, veiculos, clientes, locais, fornecedores, viagens
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_todos_recebimentos():
+@por_base
+def carregar_todos_recebimentos(ambiente):
     """Registros confirmados ou cancelados, preservados para auditoria."""
     with SessionLocal() as session:
         return [
@@ -568,15 +568,15 @@ def carregar_todos_recebimentos():
         ]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_recebimentos_viagem(id_viagem):
+@por_base
+def carregar_recebimentos_viagem(ambiente, id_viagem):
     if not id_viagem:
         return []
     return [r for r in carregar_todos_recebimentos() if r["id_viagem"] == id_viagem]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_todas_despesas_ciclo():
+@por_base
+def carregar_todas_despesas_ciclo(ambiente):
     """Despesas compartilhadas por ID do ciclo, nunca repetidas por frete."""
     with SessionLocal() as session:
         return [
@@ -603,8 +603,8 @@ def carregar_todas_despesas_ciclo():
         ]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_todas_despesas_veiculo():
+@por_base
+def carregar_todas_despesas_veiculo(ambiente):
     """Despesas ainda sem destino financeiro, preservadas por veículo."""
     with SessionLocal() as session:
         return [
@@ -633,8 +633,8 @@ def carregar_todas_despesas_veiculo():
         ]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_historico_atribuicoes_veiculo():
+@por_base
+def carregar_historico_atribuicoes_veiculo(ambiente):
     """Trilha de atribuições e estornos independente da situação atual."""
     with SessionLocal() as session:
         return [
@@ -654,8 +654,8 @@ def carregar_historico_atribuicoes_veiculo():
         ]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_alertas_despesas_cruzadas():
+@por_base
+def carregar_alertas_despesas_cruzadas(ambiente):
     """Indícios para conferência humana, nunca exclusão automática de custos."""
     with SessionLocal() as session:
         return listar_semelhancas_entre_frete_ciclo(session)
@@ -678,8 +678,8 @@ def carregar_todas_viagens_consulta():
     return carregar_visao_operacional()[:2]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_visao_operacional():
+@por_base
+def carregar_visao_operacional(ambiente):
     """Carrega visão consolidada de todas as viagens, ciclos, receitas e despesas para Consultas e BI."""
     with SessionLocal() as session:
         viagens_raw = session.query(Viagem).order_by(Viagem.id_viagem.desc()).all()
@@ -874,8 +874,8 @@ def carregar_visao_operacional():
     return lista, desp_detalhadas, agora_local(), saidas
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_despesas_viagem(id_viagem):
+@por_base
+def carregar_despesas_viagem(ambiente, id_viagem):
     """Carrega despesas de uma viagem específica em cache."""
     if not id_viagem or id_viagem == 0:
         return []
@@ -901,8 +901,8 @@ def carregar_despesas_viagem(id_viagem):
         ]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_todos_abastecimentos():
+@por_base
+def carregar_todos_abastecimentos(ambiente):
     """Histórico de abastecimentos por veículo, independente das viagens."""
     with SessionLocal() as session:
         origem_veiculos = {
@@ -946,8 +946,8 @@ def carregar_todos_abastecimentos():
     return calcular_indicadores_abastecimentos(registros)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def carregar_abastecimentos_veiculo(id_veiculo):
+@por_base
+def carregar_abastecimentos_veiculo(ambiente, id_veiculo):
     """Permite consultar o histórico mesmo sem nenhum frete cadastrado."""
     return [a for a in carregar_todos_abastecimentos() if a["id_veiculo"] == id_veiculo]
 

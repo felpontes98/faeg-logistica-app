@@ -6,7 +6,7 @@ from faeg_app import agenda, rotas
 from faeg_app.rotas_ui import capturar_edicoes
 from faeg_app.erros import informar_falha
 from faeg_app.gravacao import confirmar, conferir, escrita, versao
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.models import RascunhoViagem
 from database.rascunhos import abrir_rascunho, salvar_rascunho
 from faeg_app.vinculos import CAMPOS, renovar_contexto

@@ -10,7 +10,7 @@ from faeg_app.horario import hoje_local
 import pandas as pd
 from faeg_app import formatacao as fmt
 
-from database.connection import SessionLocal
+from faeg_app.ambientes import sessao as SessionLocal
 from database.despesas import COLUNAS_EDICAO, consultar_edicoes
 from database.fechamento_ciclos import consolidar_ciclos, reconciliar_resultado_gerencial
 from database.saidas_operacionais import consultar_todas_saidas, resumo_saidas

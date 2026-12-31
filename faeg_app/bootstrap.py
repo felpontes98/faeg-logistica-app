@@ -3,7 +3,9 @@ import streamlit as st
 from sqlalchemy import JSON, Date, DateTime, Integer, LargeBinary, Numeric, String, Text, Time, VARCHAR, inspect
 from sqlalchemy.exc import SQLAlchemyError
 
-from database.connection import Base, engine
+from database.connection import Base
+from faeg_app.ambientes import chave_cache, motor_atual
+
 from database import models  # Registra os modelos em Base.metadata.
 from faeg_app.contrato_gravacoes import problema_v024
 
@@ -99,19 +101,20 @@ def _conferir_colunas(inspetor, tabelas):
 
 
 @st.cache_resource(show_spinner=False, ttl=60)
-def _verificar_colunas():
+def _verificar_colunas(ambiente, _motor):
     # Só armazenar sucesso. Uma falha deve poder ser reavaliada na próxima tentativa.
-    if not _conferir_colunas(inspect(engine), Base.metadata.tables):
+    if not _conferir_colunas(inspect(_motor), Base.metadata.tables):
         raise ValueError("Estrutura incompatível com V018 a V024")
     return True
 
 
 def exigir_esquema_compativel():
     try:
-        _verificar_colunas()
+        motor = motor_atual()
+        _verificar_colunas(chave_cache(), motor)
         # A concessão do papel pode mudar com a sessão aberta. Não guardar
         # permissões, índice ou CHECK no cache compartilhado de metadados.
-        with engine.connect() as conn:
+        with motor.connect() as conn:
             problema = problema_v024(inspect(conn))
     except (SQLAlchemyError, OSError, ValueError, NotImplementedError):
         problema = "Confira a conexão, o ambiente e as migrações de V018 a V024."
