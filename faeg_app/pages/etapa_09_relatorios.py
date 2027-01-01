@@ -1,4 +1,6 @@
 """Etapa 9 — Indicadores, relatórios e exportações do Sistema Web FAEG."""
+from functools import partial
+
 import pandas as pd
 import streamlit as st
 from faeg_app.ambientes import arquivo as nome_download
@@ -35,19 +37,20 @@ from faeg_app.reporting import gerar_excel_base_completa, gerar_pdf_relatorio, g
 from faeg_app.filtros import chave_cliente, nome_cliente, FiltrosPainel, clientes_sem_margem, rotulo_cliente, situacao_financeira
 
 
-def render(ctx):
-    MENU_ITENS = ctx.menu_itens
-    cli_nome_ctx = ctx.cli_nome_ctx
-    clientes_db = ctx.clientes_db
-    fornecedores_db = ctx.fornecedores_db
-    id_label_ctx = ctx.id_label_ctx
-    locais_db = ctx.locais_db
-    mot_nome_ctx = ctx.mot_nome_ctx
-    motoristas_db = ctx.motoristas_db
-    status_ctx = ctx.status_ctx
-    veiculos_db = ctx.veiculos_db
-    viagem_sel_id = ctx.viagem_sel_id
+def _manter_filtros():
+    """O Streamlit descarta widgets de abas ocultas. Manter só os filtros desta sessão."""
+    chaves = (
+        "bi_filtro_status", "bi_filtro_tipo", "bi_filtro_cliente", "bi_financeiro",
+        "bi_campo", "bi_periodo", "bi_inicio", "bi_fim", "rel_ciclo_detalhe",
+        "agenda_cliente", "agenda_situacao", "agenda_periodo", "agenda_inicio", "agenda_fim",
+        "caixa_cliente", "caixa_periodo", "caixa_inicio", "caixa_fim",
+    )
+    for chave in chaves:
+        if chave in st.session_state:
+            st.session_state[chave] = st.session_state[chave]
 
+
+def render(ctx):
     st.markdown(
         """
             <div class="tab-header-wrap">
@@ -61,8 +64,9 @@ def render(ctx):
     hoje = hoje_local()
     st.button("Atualizar dados", key="rel_atualizar", on_click=limpar_consultas,
               help="Recarrega os lançamentos salvos, inclusive em outra sessão.")
-    todas_vg_exp, desp_det_exp = carregar_todas_viagens_consulta()
-
+    _manter_filtros()
+    if st.session_state.pop("_abrir_agenda", False):
+        st.session_state["rel_aba"] = "Agenda de recebimentos"
     tab_rel_viagem, tab_rel_geral, tab_rel_ciclos, tab_rel_conferencia, tab_agenda, tab_caixa = st.tabs(
         [
             "Viagem ativa",
@@ -72,393 +76,417 @@ def render(ctx):
             "Agenda de recebimentos",
             "Caixa",
         ],
-        default="Agenda de recebimentos" if st.session_state.get("_abrir_agenda") else None,
+        key="rel_aba", on_change="rerun",
     )
 
-    # ----------------------------------------------------------------------
-    # SUB-ABA 1: RELATÓRIO DA VIAGEM ATIVA
-    # ----------------------------------------------------------------------
-    with tab_rel_viagem:
-        v_neg_r = to_float(get_campo("valor_negociado", 0.0))
-        v_rec_r = to_float(get_campo("valor_adiant", 0.0)) + to_float(get_campo("valor_saldo", 0.0))
-        cancelada = status_ctx == "Cancelada" or get_campo("_cancelada_salva", False)
-        receita_r = 0.0 if cancelada else v_neg_r
-        if cancelada:
-            v_rec_r = 0.0
-            st.info("Cancelada · fora da cobrança. Custos e recebimentos preservados para conferência.")
-            st.text(get_campo("motivo_cancelamento", "") or "Sem motivo registrado no histórico.")
-        receb_real_r = round(sum(
-            r["valor_recebido"] for r in carregar_recebimentos_viagem(viagem_sel_id)
-            if not r["cancelado"]
-        ), 2)
-        saldo_real_r = max(0.0, receita_r - receb_real_r)
+    if tab_rel_viagem.open:
+        with tab_rel_viagem:
+            _viagem_ativa(ctx, hoje)
+    elif tab_rel_geral.open:
+        with tab_rel_geral:
+            _painel(hoje)
+    elif tab_rel_ciclos.open:
+        with tab_rel_ciclos:
+            _ciclos()
+    elif tab_rel_conferencia.open:
+        with tab_rel_conferencia:
+            _conferencia()
+    elif tab_agenda.open:
+        with tab_agenda:
+            viagens, _ = carregar_todas_viagens_consulta()
+            exibir_agenda(viagens, hoje)
+    elif tab_caixa.open:
+        with tab_caixa:
+            exibir_caixa(hoje, SessionLocal)
 
-        if viagem_sel_id == 0:
-            desps_r = [d for d in st.session_state.get("despesas_temp", []) if d.get("destino_temp") != "ciclo"]
-        else:
-            desps_r = carregar_despesas_viagem(viagem_sel_id)
+    _exportar_base(ctx)
+    render_navegacao_rodape(8, ctx.menu_itens)
 
-        custos_r = sum(to_float(d["valor_total"]) for d in desps_r)
-        resultado_r = receita_r - custos_r
-        od_inicio_rel = to_int(get_campo("odo_ini", 0))
-        od_final_rel = to_int(get_campo("odo_fin", 0))
-        km_r = (
-            od_final_rel - od_inicio_rel
-            if od_inicio_rel > 0 and od_final_rel >= od_inicio_rel
-            else None
+
+def _viagem_ativa(ctx, hoje):
+    viagem_sel_id = ctx.viagem_sel_id
+    status_ctx = ctx.status_ctx
+    id_label_ctx = ctx.id_label_ctx
+    cli_nome_ctx = ctx.cli_nome_ctx
+    mot_nome_ctx = ctx.mot_nome_ctx
+    veiculos_db = ctx.veiculos_db
+    todas_vg_exp = carregar_todas_viagens_consulta()[0] if viagem_sel_id else []
+    v_neg_r = to_float(get_campo("valor_negociado", 0.0))
+    v_rec_r = to_float(get_campo("valor_adiant", 0.0)) + to_float(get_campo("valor_saldo", 0.0))
+    cancelada = status_ctx == "Cancelada" or get_campo("_cancelada_salva", False)
+    receita_r = 0.0 if cancelada else v_neg_r
+    if cancelada:
+        v_rec_r = 0.0
+        st.info("Cancelada · fora da cobrança. Custos e recebimentos preservados para conferência.")
+        st.text(get_campo("motivo_cancelamento", "") or "Sem motivo registrado no histórico.")
+    receb_real_r = round(sum(
+        r["valor_recebido"] for r in carregar_recebimentos_viagem(viagem_sel_id)
+        if not r["cancelado"]
+    ), 2)
+    saldo_real_r = max(0.0, receita_r - receb_real_r)
+
+    if viagem_sel_id == 0:
+        desps_r = [d for d in st.session_state.get("despesas_temp", []) if d.get("destino_temp") != "ciclo"]
+    else:
+        desps_r = carregar_despesas_viagem(viagem_sel_id)
+
+    custos_r = sum(to_float(d["valor_total"]) for d in desps_r)
+    resultado_r = receita_r - custos_r
+    od_inicio_rel = to_int(get_campo("odo_ini", 0))
+    od_final_rel = to_int(get_campo("odo_fin", 0))
+    km_r = (
+        od_final_rel - od_inicio_rel
+        if od_inicio_rel > 0 and od_final_rel >= od_inicio_rel
+        else None
+    )
+    atual = next((v for v in todas_vg_exp if v["id_viagem"] == viagem_sel_id), {})
+    if atual.get("tem_saidas"):
+        km_r = atual["km_rodado"]
+    elif not viagem_sel_id and st.session_state.get("saidas_provisorias") and get_campo("tipo_viagem") != "Ciclo":
+        from database.rascunhos import resumo_saidas_provisorias
+        km_r = resumo_saidas_provisorias(st.session_state["saidas_provisorias"])["km_real"]
+    custo_km_r = (custos_r / km_r) if km_r else None
+    frete_ativo_em_ciclo = get_campo("tipo_viagem", "Individual") == "Ciclo"
+    if frete_ativo_em_ciclo:
+        st.info("Esta é a visão COMERCIAL do frete: os custos compartilhados do ciclo "
+                "não são distribuídos artificialmente. Não interprete o saldo exibido "
+                "como lucro individual. Consulte o Fechamento por Ciclo.")
+        # KM e margem por frete isolado são distorcidos em percursos compartilhados.
+        custo_km_r = None
+    margem_r = ((resultado_r / receita_r) * 100.0) if receita_r > 0 and not frete_ativo_em_ciclo else None
+
+    exibir_indicadores(
+        [
+            ("Receita Negociada", fmt_brl(receita_r)),
+            ("Custos Totais", fmt_brl(custos_r)),
+            ("Saldo antes dos custos comuns" if frete_ativo_em_ciclo else "Resultado Operacional Parcial", fmt_brl(resultado_r), "destaque"),
+            ("Custo por KM", fmt_brl(custo_km_r) if custo_km_r is not None else "Não informado"),
+            ("Margem Operacional", f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável"),
+        ],
+        colunas=5,
+    )
+    exibir_indicadores(
+        [
+            ("Recebido de Fato", fmt_brl(receb_real_r)),
+            ("Saldo a Receber", "Em conferência" if cancelada else fmt_brl(saldo_real_r), "destaque"),
+            ("Parcelas Previstas", fmt_brl(v_rec_r)),
+        ],
+        colunas=3,
+    )
+
+    st.markdown('<div class="sec-subtitle">Exportação da Viagem Atual</div>', unsafe_allow_html=True)
+    vei_obj_r = next((v for v in veiculos_db if v["id_veiculo"] == get_campo("vei_id", 0)), None)
+    dados_pdf = {
+        "codigo": id_label_ctx,
+        "emissao": hoje,
+        "id_frete": get_campo("id_frete") or "-",
+        "cliente": cli_nome_ctx,
+        "ciclo": get_campo("ciclo_nome") or "Individual",
+        "motorista": mot_nome_ctx,
+        "veiculo": f"{vei_obj_r['descricao_marca']} ({fmt.placa(vei_obj_r['placa'])})" if vei_obj_r else "-",
+        "origem": get_campo("rota_origem") or "-",
+        "destino": get_campo("rota_destino") or "-",
+        "tipo_viagem": get_campo("tipo_viagem", "Individual"),
+        "frete_info": f"{get_campo('tipo_frete', 'Dedicado')} / {get_campo('forma_contrat', '-')}",
+        "status": ("Cancelada · conferir acerto. " + (get_campo("motivo_cancelamento") or "Motivo pendente")
+                   if cancelada else f"{status_ctx} / {atual.get('financeiro') or 'Sem recebimento'}"),
+        "km_real_fmt": f"{fmt.numero(km_r, 0)} km" if km_r is not None else "Não informado",
+        "receita_fmt": fmt_brl(receita_r),
+        "despesa_fmt": fmt_brl(custos_r),
+        "resultado_fmt": fmt_brl(resultado_r),
+        "custo_km_fmt": fmt_brl(custo_km_r) if custo_km_r is not None else "Não informado",
+        "margem_fmt": f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável",
+        "parcelas_previstas_fmt": fmt_brl(v_rec_r),
+        "recebido_real_fmt": fmt_brl(receb_real_r),
+        "saldo_receber_fmt": "Em conferência" if cancelada else fmt_brl(saldo_real_r),
+    }
+    desps_pdf = [
+        {
+            "tipo": d["tipo_despesa"],
+            "desc": d.get("descricao_detalhe") or "-",
+            "qtd": to_float(d["quantidade"]),
+            "unit_fmt": ("R$ " + fmt.numero(to_float(d["valor_unitario"]), 4)
+                         if d["tipo_despesa"] in COMBUSTIVEIS else fmt_brl(d["valor_unitario"])),
+            "total_fmt": fmt_brl(d["valor_total"]),
+        }
+        for d in desps_r
+    ]
+
+    st.download_button(
+        "Baixar relatório da viagem (PDF)", data=partial(gerar_pdf_relatorio, dados_pdf, desps_pdf),
+        file_name=nome_download(f"Relatorio_{id_label_ctx}.pdf"), mime="application/pdf",
+        width="stretch", key="dl_pdf_viagem_ativa", on_click="ignore",
+    )
+
+    if desps_r:
+        st.markdown('<div class="sec-subtitle">Distribuição de Gastos por Categoria</div>', unsafe_allow_html=True)
+        df_chart = (
+            pd.DataFrame(desps_r)
+            .groupby("tipo_despesa", as_index=False)["valor_total"]
+            .sum()
+            .rename(columns={"tipo_despesa": "Categoria", "valor_total": "Total (R$)"})
         )
-        atual = next((v for v in todas_vg_exp if v["id_viagem"] == viagem_sel_id), {})
-        if atual.get("tem_saidas"):
-            km_r = atual["km_rodado"]
-        elif not viagem_sel_id and st.session_state.get("saidas_provisorias") and get_campo("tipo_viagem") != "Ciclo":
-            from database.rascunhos import resumo_saidas_provisorias
-            km_r = resumo_saidas_provisorias(st.session_state["saidas_provisorias"])["km_real"]
-        custo_km_r = (custos_r / km_r) if km_r else None
-        frete_ativo_em_ciclo = get_campo("tipo_viagem", "Individual") == "Ciclo"
-        if frete_ativo_em_ciclo:
-            st.info("Esta é a visão COMERCIAL do frete: os custos compartilhados do ciclo "
-                    "não são distribuídos artificialmente. Não interprete o saldo exibido "
-                    "como lucro individual. Consulte o Fechamento por Ciclo.")
-            # KM e margem por frete isolado são distorcidos em percursos compartilhados.
-            custo_km_r = None
-        margem_r = ((resultado_r / receita_r) * 100.0) if receita_r > 0 and not frete_ativo_em_ciclo else None
+        # Manter a soma em Decimal. Só a série enviada ao gráfico usa ponto flutuante.
+        df_chart["Total (R$)"] = df_chart["Total (R$)"].astype(float)
+        st.bar_chart(df_chart.set_index("Categoria"), color="#F34D25")
+    else:
+        st.info("Nenhuma despesa registrada nesta viagem para exibir o gráfico de categorias.")
 
+
+def _painel(hoje):
+    todas_vg_exp, desp_det_exp = carregar_todas_viagens_consulta()
+    if not todas_vg_exp:
+        st.info("Nenhuma viagem salva no banco até o momento para consolidar indicadores.")
+    else:
+        st.markdown('<div class="sec-subtitle">Filtros do Painel Executivo</div>', unsafe_allow_html=True)
+        fg1, fg2, fg3 = st.columns([1.4, 1.3, 2.3])
+        with fg1:
+            bi_status = st.selectbox(
+                "SITUAÇÃO DA OPERAÇÃO",
+                ["Todas"] + OPCOES_SITUACAO_OPERACAO,
+                key="bi_filtro_status",
+            )
+        with fg2:
+            bi_tipo = st.selectbox(
+                "TIPO DE VIAGEM",
+                ["Todos", "Individual", "Ciclo"],
+                key="bi_filtro_tipo",
+            )
+        with fg3:
+            nomes = {chave_cliente(v): nome_cliente(v) for v in todas_vg_exp if v.get("id_cliente") is not None}
+            clientes_bi_ops = [None] + sorted(nomes, key=lambda k: nomes[k].split(" · ", 1)[-1].casefold())
+            bi_cliente = st.selectbox(
+                "CLIENTE CONTRATANTE",
+                clientes_bi_ops,
+                format_func=lambda k: nomes.get(k, rotulo_cliente(k)),
+                key="bi_filtro_cliente",
+            )
+
+        filtro_financeiro = st.selectbox(
+            "Situação financeira", ["Todas"] + sorted({situacao_financeira(v) for v in todas_vg_exp}),
+            key="bi_financeiro")
+        periodo = escolher_periodo("bi", hoje)
+        if periodo is not None:
+            filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro, nomes.get(bi_cliente), periodo)
+            vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
+            st.text(filtros.descricao)
+            cancelados = [v for v in vg_bi_filtradas if v.get("status") == "Cancelada"]
+            nota_cancelados = ""
+            if cancelados:
+                em_revisao = sum(v["total_recebido"] for v in cancelados)
+                nota_cancelados = (f"Cancelados fora da cobrança: {len(cancelados)}. "
+                                   f"Recebimentos a conferir já incluídos no caixa: {fmt_brl(em_revisao)}.")
+                st.info(nota_cancelados)
+            if not vg_bi_filtradas:
+                st.info("Nenhuma viagem corresponde aos filtros atuais. Ajuste a seleção para exportar.")
+            else:
+                _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_cancelados, hoje)
+
+
+def _ciclos():
+    todas_vg_exp, _ = carregar_todas_viagens_consulta()
+    fechamentos_salvos = consolidar_ciclos(todas_vg_exp, carregar_todas_despesas_ciclo())
+    with SessionLocal() as db:
+        saidas_todas = consultar_todas_saidas(db)
+        saidas_por_ciclo = {}
+        for saida in saidas_todas:
+            saidas_por_ciclo.setdefault(saida.id_ciclo, []).append(saida)
+        resumos_por_ciclo = {
+            cid: resumo_saidas(lista) for cid, lista in saidas_por_ciclo.items()
+        }
+    st.caption(
+        "Cada despesa por ID Frete é somada uma vez e cada despesa compartilhada "
+        "por ID Ciclo entra uma vez, sem rateio. O BI por frete não inclui os gastos "
+        "compartilhados; não some os resultados dos dois painéis."
+    )
+    if not fechamentos_salvos:
+        st.info("Ainda não existem fretes do tipo Ciclo salvos para consolidar.")
+    else:
         exibir_indicadores(
             [
-                ("Receita Negociada", fmt_brl(receita_r)),
-                ("Custos Totais", fmt_brl(custos_r)),
-                ("Saldo antes dos custos comuns" if frete_ativo_em_ciclo else "Resultado Operacional Parcial", fmt_brl(resultado_r), "destaque"),
-                ("Custo por KM", fmt_brl(custo_km_r) if custo_km_r is not None else "Não informado"),
-                ("Margem Operacional", f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável"),
-            ],
-            colunas=5,
-        )
-        exibir_indicadores(
-            [
-                ("Recebido de Fato", fmt_brl(receb_real_r)),
-                ("Saldo a Receber", "Em conferência" if cancelada else fmt_brl(saldo_real_r), "destaque"),
-                ("Parcelas Previstas", fmt_brl(v_rec_r)),
+                ("CICLOS COM FRETES", len(fechamentos_salvos)),
+                ("FRETES AGRUPADOS", sum(f["qtd_fretes"] for f in fechamentos_salvos)),
+                ("DESPESAS ATRIBUÍDAS AOS CICLOS", fmt_brl(sum(f["despesas_total"] for f in fechamentos_salvos)), "destaque"),
             ],
             colunas=3,
         )
-
-        st.markdown('<div class="sec-subtitle">Exportação da Viagem Atual</div>', unsafe_allow_html=True)
-        vei_obj_r = next((v for v in veiculos_db if v["id_veiculo"] == get_campo("vei_id", 0)), None)
-        dados_pdf = {
-            "codigo": id_label_ctx,
-            "emissao": hoje,
-            "id_frete": get_campo("id_frete") or "-",
-            "cliente": cli_nome_ctx,
-            "ciclo": get_campo("ciclo_nome") or "Individual",
-            "motorista": mot_nome_ctx,
-            "veiculo": f"{vei_obj_r['descricao_marca']} ({fmt.placa(vei_obj_r['placa'])})" if vei_obj_r else "-",
-            "origem": get_campo("rota_origem") or "-",
-            "destino": get_campo("rota_destino") or "-",
-            "tipo_viagem": get_campo("tipo_viagem", "Individual"),
-            "frete_info": f"{get_campo('tipo_frete', 'Dedicado')} / {get_campo('forma_contrat', '-')}",
-            "status": ("Cancelada · conferir acerto. " + (get_campo("motivo_cancelamento") or "Motivo pendente")
-                       if cancelada else f"{status_ctx} / {atual.get('financeiro') or 'Sem recebimento'}"),
-            "km_real_fmt": f"{fmt.numero(km_r, 0)} km" if km_r is not None else "Não informado",
-            "receita_fmt": fmt_brl(receita_r),
-            "despesa_fmt": fmt_brl(custos_r),
-            "resultado_fmt": fmt_brl(resultado_r),
-            "custo_km_fmt": fmt_brl(custo_km_r) if custo_km_r is not None else "Não informado",
-            "margem_fmt": f"{fmt.numero(margem_r, 1)}%" if margem_r is not None else "Não calculável",
-            "parcelas_previstas_fmt": fmt_brl(v_rec_r),
-            "recebido_real_fmt": fmt_brl(receb_real_r),
-            "saldo_receber_fmt": "Em conferência" if cancelada else fmt_brl(saldo_real_r),
-        }
-        desps_pdf = [
-            {
-                "tipo": d["tipo_despesa"],
-                "desc": d.get("descricao_detalhe") or "-",
-                "qtd": to_float(d["quantidade"]),
-                "unit_fmt": ("R$ " + fmt.numero(to_float(d["valor_unitario"]), 4)
-                             if d["tipo_despesa"] in COMBUSTIVEIS else fmt_brl(d["valor_unitario"])),
-                "total_fmt": fmt_brl(d["valor_total"]),
-            }
-            for d in desps_r
-        ]
-        pdf_bytes = gerar_pdf_relatorio(dados_pdf, desps_pdf)
-
-        st.download_button(
-            "Baixar relatório da viagem (PDF)", data=pdf_bytes,
-            file_name=nome_download(f"Relatorio_{id_label_ctx}.pdf"), mime="application/pdf",
-            width="stretch", key="dl_pdf_viagem_ativa", on_click="ignore",
+        st.dataframe(
+            fmt.tabela([
+                {
+                    "Ciclo": f["ciclo"],
+                    "Fretes": f["qtd_fretes"],
+                    "Receita Negociada": fmt_brl(f["valor_negociado_total"]),
+                    "Parcelas Previstas": fmt_brl(f["parcelas_previstas"]),
+                    "Recebido de Fato": fmt_brl(f["total_recebido"]),
+                    "Saldo em Aberto": fmt_brl(f["saldo_a_receber"]) if f["saldo_a_receber"] is not None else "Conferir legado",
+                    "Despesas Fretes": fmt_brl(f["despesas_fretes_total"]),
+                    "Despesas Compartilhadas": fmt_brl(f["despesas_compartilhadas_total"]),
+                    "Despesas Totais": fmt_brl(f["despesas_total"]),
+                    "Resultado Parcial": fmt_brl(f["resultado_operacional_parcial"]),
+                    "KM Total Planejado": fmt_km(resumos_por_ciclo[f["id_ciclo"]]["km_planejado"])
+                    if f["id_ciclo"] in resumos_por_ciclo else fmt_km(f["km_total_planejado"]),
+                    "KM Real Operacional": (
+                        fmt_km(resumos_por_ciclo[f["id_ciclo"]]["km_real"])
+                        if f["id_ciclo"] in resumos_por_ciclo and resumos_por_ciclo[f["id_ciclo"]]["km_real"] is not None
+                        else "Pendente" if f["id_ciclo"] in resumos_por_ciclo else "Legado"
+                    ),
+                    "Conferência Financeira": "Pendente" if f["qtd_financeiros_legados_ambiguos"] else "Por frete",
+                }
+                for f in fechamentos_salvos
+            ]),
+            hide_index=True,
+            width="stretch",
         )
-
-        if desps_r:
-            st.markdown('<div class="sec-subtitle">Distribuição de Gastos por Categoria</div>', unsafe_allow_html=True)
-            df_chart = (
-                pd.DataFrame(desps_r)
-                .groupby("tipo_despesa", as_index=False)["valor_total"]
-                .sum()
-                .rename(columns={"tipo_despesa": "Categoria", "valor_total": "Total (R$)"})
-            )
-            # Manter a soma em Decimal. Só a série enviada ao gráfico usa ponto flutuante.
-            df_chart["Total (R$)"] = df_chart["Total (R$)"].astype(float)
-            st.bar_chart(df_chart.set_index("Categoria"), color="#F34D25")
-        else:
-            st.info("Nenhuma despesa registrada nesta viagem para exibir o gráfico de categorias.")
-
-    # ----------------------------------------------------------------------
-    # SUB-ABA 2: PAINEL GERAL (BI CONSOLIDADO DE TODAS AS VIAGENS)
-    # ----------------------------------------------------------------------
-    with tab_rel_geral:
-        if not todas_vg_exp:
-            st.info("Nenhuma viagem salva no banco até o momento para consolidar indicadores.")
-        else:
-            st.markdown('<div class="sec-subtitle">Filtros do Painel Executivo</div>', unsafe_allow_html=True)
-            fg1, fg2, fg3 = st.columns([1.4, 1.3, 2.3])
-            with fg1:
-                bi_status = st.selectbox(
-                    "SITUAÇÃO DA OPERAÇÃO",
-                    ["Todas"] + OPCOES_SITUACAO_OPERACAO,
-                    key="bi_filtro_status",
-                )
-            with fg2:
-                bi_tipo = st.selectbox(
-                    "TIPO DE VIAGEM",
-                    ["Todos", "Individual", "Ciclo"],
-                    key="bi_filtro_tipo",
-                )
-            with fg3:
-                nomes = {chave_cliente(v): nome_cliente(v) for v in todas_vg_exp if v.get("id_cliente") is not None}
-                clientes_bi_ops = [None] + sorted(nomes, key=lambda k: nomes[k].split(" · ", 1)[-1].casefold())
-                bi_cliente = st.selectbox(
-                    "CLIENTE CONTRATANTE",
-                    clientes_bi_ops,
-                    format_func=lambda k: nomes.get(k, rotulo_cliente(k)),
-                    key="bi_filtro_cliente",
-                )
-
-            filtro_financeiro = st.selectbox(
-                "Situação financeira", ["Todas"] + sorted({situacao_financeira(v) for v in todas_vg_exp}),
-                key="bi_financeiro")
-            periodo = escolher_periodo("bi", hoje)
-            if periodo is not None:
-                filtros = FiltrosPainel(bi_status, bi_tipo, bi_cliente, filtro_financeiro, nomes.get(bi_cliente), periodo)
-                vg_bi_filtradas, desps_bi_filtradas = filtros.selecionar(todas_vg_exp, desp_det_exp)
-                st.text(filtros.descricao)
-                cancelados = [v for v in vg_bi_filtradas if v.get("status") == "Cancelada"]
-                nota_cancelados = ""
-                if cancelados:
-                    em_revisao = sum(v["total_recebido"] for v in cancelados)
-                    nota_cancelados = (f"Cancelados fora da cobrança: {len(cancelados)}. "
-                                       f"Recebimentos a conferir já incluídos no caixa: {fmt_brl(em_revisao)}.")
-                    st.info(nota_cancelados)
-                if not vg_bi_filtradas:
-                    st.info("Nenhuma viagem corresponde aos filtros atuais. Ajuste a seleção para exportar.")
-                else:
-                    _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_cancelados, hoje)
-
-    # ----------------------------------------------------------------------
-    # SUB-ABA 3: CONSOLIDAÇÃO POR ID INTERNO DO CICLO
-    # ----------------------------------------------------------------------
-    with tab_rel_ciclos:
-        fechamentos_salvos = consolidar_ciclos(todas_vg_exp, carregar_todas_despesas_ciclo())
-        with SessionLocal() as db:
-            saidas_todas = consultar_todas_saidas(db)
-            saidas_por_ciclo = {}
-            for saida in saidas_todas:
-                saidas_por_ciclo.setdefault(saida.id_ciclo, []).append(saida)
-            resumos_por_ciclo = {
-                cid: resumo_saidas(lista) for cid, lista in saidas_por_ciclo.items()
-            }
+        opcoes_ciclos = {f["id_ciclo"]: f for f in fechamentos_salvos}
+        ciclo_abrir_id = st.selectbox(
+            "VER DETALHAMENTO DO CICLO",
+            options=list(opcoes_ciclos),
+            format_func=lambda x: f"{opcoes_ciclos[x]['ciclo']} — {opcoes_ciclos[x]['qtd_fretes']} frete(s)",
+            key="rel_ciclo_detalhe",
+        )
+        ciclo_aberto = opcoes_ciclos[ciclo_abrir_id]
+        if ciclo_abrir_id in resumos_por_ciclo:
+            rz = resumos_por_ciclo[ciclo_abrir_id]
+            st.info(f"KM operacional por {rz['qtd_saidas']} saída(s) e {rz['qtd_trechos']} trecho(s): "
+                    f"{fmt.numero(rz['km_planejado'], 2)} km planejados; "
+                    + (f"{fmt.numero(rz['km_real'], 0)} km realizados." if rz['km_real'] is not None
+                       else "KM real pendente de odômetros completos."))
         st.caption(
-            "Cada despesa por ID Frete é somada uma vez e cada despesa compartilhada "
-            "por ID Ciclo entra uma vez, sem rateio. O BI por frete não inclui os gastos "
-            "compartilhados; não some os resultados dos dois painéis."
+            f"Ciclo {ciclo_aberto['ciclo']}: despesas dos fretes "
+            f"{fmt_brl(ciclo_aberto['despesas_fretes_total'])} + despesas compartilhadas "
+            f"{fmt_brl(ciclo_aberto['despesas_compartilhadas_total'])} "
+            f"= {fmt_brl(ciclo_aberto['despesas_total'])}."
         )
-        if not fechamentos_salvos:
-            st.info("Ainda não existem fretes do tipo Ciclo salvos para consolidar.")
-        else:
-            exibir_indicadores(
-                [
-                    ("CICLOS COM FRETES", len(fechamentos_salvos)),
-                    ("FRETES AGRUPADOS", sum(f["qtd_fretes"] for f in fechamentos_salvos)),
-                    ("DESPESAS ATRIBUÍDAS AOS CICLOS", fmt_brl(sum(f["despesas_total"] for f in fechamentos_salvos)), "destaque"),
-                ],
-                colunas=3,
-            )
-            st.dataframe(
-                fmt.tabela([
-                    {
-                        "Ciclo": f["ciclo"],
-                        "Fretes": f["qtd_fretes"],
-                        "Receita Negociada": fmt_brl(f["valor_negociado_total"]),
-                        "Parcelas Previstas": fmt_brl(f["parcelas_previstas"]),
-                        "Recebido de Fato": fmt_brl(f["total_recebido"]),
-                        "Saldo em Aberto": fmt_brl(f["saldo_a_receber"]) if f["saldo_a_receber"] is not None else "Conferir legado",
-                        "Despesas Fretes": fmt_brl(f["despesas_fretes_total"]),
-                        "Despesas Compartilhadas": fmt_brl(f["despesas_compartilhadas_total"]),
-                        "Despesas Totais": fmt_brl(f["despesas_total"]),
-                        "Resultado Parcial": fmt_brl(f["resultado_operacional_parcial"]),
-                        "KM Total Planejado": fmt_km(resumos_por_ciclo[f["id_ciclo"]]["km_planejado"])
-                        if f["id_ciclo"] in resumos_por_ciclo else fmt_km(f["km_total_planejado"]),
-                        "KM Real Operacional": (
-                            fmt_km(resumos_por_ciclo[f["id_ciclo"]]["km_real"])
-                            if f["id_ciclo"] in resumos_por_ciclo and resumos_por_ciclo[f["id_ciclo"]]["km_real"] is not None
-                            else "Pendente" if f["id_ciclo"] in resumos_por_ciclo else "Legado"
-                        ),
-                        "Conferência Financeira": "Pendente" if f["qtd_financeiros_legados_ambiguos"] else "Por frete",
-                    }
-                    for f in fechamentos_salvos
-                ]),
-                hide_index=True,
-                width="stretch",
-            )
-            opcoes_ciclos = {f["id_ciclo"]: f for f in fechamentos_salvos}
-            ciclo_abrir_id = st.selectbox(
-                "VER DETALHAMENTO DO CICLO",
-                options=list(opcoes_ciclos),
-                format_func=lambda x: f"{opcoes_ciclos[x]['ciclo']} — {opcoes_ciclos[x]['qtd_fretes']} frete(s)",
-                key="rel_ciclo_detalhe",
-            )
-            ciclo_aberto = opcoes_ciclos[ciclo_abrir_id]
-            if ciclo_abrir_id in resumos_por_ciclo:
-                rz = resumos_por_ciclo[ciclo_abrir_id]
-                st.info(f"KM operacional por {rz['qtd_saidas']} saída(s) e {rz['qtd_trechos']} trecho(s): "
-                        f"{fmt.numero(rz['km_planejado'], 2)} km planejados; "
-                        + (f"{fmt.numero(rz['km_real'], 0)} km realizados." if rz['km_real'] is not None
-                           else "KM real pendente de odômetros completos."))
-            st.caption(
-                f"Ciclo {ciclo_aberto['ciclo']}: despesas dos fretes "
-                f"{fmt_brl(ciclo_aberto['despesas_fretes_total'])} + despesas compartilhadas "
-                f"{fmt_brl(ciclo_aberto['despesas_compartilhadas_total'])} "
-                f"= {fmt_brl(ciclo_aberto['despesas_total'])}."
-            )
-            st.dataframe(
-                fmt.tabela([
-                    {
-                        "ID Frete": f["id_frete"],
-                        "Código Viagem": f["codigo_viagem"],
-                        "Cliente": nome_cliente(f),
-                        "Conferência cadastral": f.get("alerta_historico") or "-",
-                        "Negociado Considerado (R$)": to_float(f["negociado_considerado"]),
-                        "Recebido de Fato (R$)": to_float(f["total_recebido"]),
-                        "Despesas (R$)": to_float(f["total_despesas"]),
-                        "Situação Financeira": "Cancelada · conferir" if f.get("status") == "Cancelada" else "Legado para conferir" if f["financeiro_legado_ambiguo"] else "Individualizado",
-                    }
-                    for f in ciclo_aberto["fretes"]
-                ]),
-                hide_index=True,
-                width="stretch",
-            )
-            if ciclo_aberto["qtd_financeiros_legados_ambiguos"]:
-                st.warning(
-                    "Atenção: este ciclo contém registros financeiros antigos sem separação "
-                    "por frete. Esses valores não foram repetidos na receita consolidada; "
-                    "a conferência e a individualização ainda são necessárias."
-                )
-            st.caption("O Excel da Etapa 9 inclui Fechamento_Ciclos (com os dois componentes de despesa) e Despesas_Ciclo (lançamentos ativos e cancelados).")
-
-    # ----------------------------------------------------------------------
-    # SUB-ABA 4: CONFERÊNCIA FINANCEIRA DA BASE INTEIRA (SEM FILTROS DO BI)
-    # ----------------------------------------------------------------------
-    with tab_rel_conferencia:
-        geral = reconciliar_resultado_gerencial(
-            todas_vg_exp, carregar_todas_despesas_ciclo(), carregar_todas_despesas_veiculo(),
+        st.dataframe(
+            fmt.tabela([
+                {
+                    "ID Frete": f["id_frete"],
+                    "Código Viagem": f["codigo_viagem"],
+                    "Cliente": nome_cliente(f),
+                    "Conferência cadastral": f.get("alerta_historico") or "-",
+                    "Negociado Considerado (R$)": to_float(f["negociado_considerado"]),
+                    "Recebido de Fato (R$)": to_float(f["total_recebido"]),
+                    "Despesas (R$)": to_float(f["total_despesas"]),
+                    "Situação Financeira": "Cancelada · conferir" if f.get("status") == "Cancelada" else "Legado para conferir" if f["financeiro_legado_ambiguo"] else "Individualizado",
+                }
+                for f in ciclo_aberto["fretes"]
+            ]),
+            hide_index=True,
+            width="stretch",
         )
-        st.info(
-            "Conferência de TODA a base salva, independente dos filtros do Painel Geral. "
-            "O resultado inclui custos diretos dos fretes e compartilhados dos ciclos "
-            "uma única vez. Não soma novamente abastecimentos ou despesas de veículo atribuídas."
-        )
-        exibir_indicadores(
-            [
-                ("RECEITA NEGOCIADA CONSIDERADA", fmt_brl(geral["receita_negociada_considerada"])),
-                ("DESPESAS DOS FRETES", fmt_brl(geral["despesas_fretes"])),
-                ("DESPESAS COMPARTILHADAS", fmt_brl(geral["despesas_compartilhadas"])),
-                ("DESPESAS TOTAIS CONTABILIZADAS", fmt_brl(geral["despesas_financeiras_totais"])),
-            ],
-            colunas=4,
-        )
-        exibir_indicadores(
-            [
-                ("RESULTADO OPERACIONAL PARCIAL", fmt_brl(geral["resultado_operacional_parcial"]), "destaque"),
-                ("MARGEM OPERACIONAL", f"{fmt.numero(geral['margem_operacional_pct'], 1)}%" if geral["margem_operacional_pct"] is not None else "Não calculável"),
-                ("RECEBIDO DE FATO", fmt_brl(geral["total_recebido"])),
-                ("SALDO A RECEBER", fmt_brl(geral["saldo_a_receber"]) if geral["saldo_a_receber"] is not None else "Conferir financeiro legado"),
-            ],
-            colunas=4,
-        )
-        st.markdown("**Despesas vinculadas ao veículo — controle separado**")
-        exibir_indicadores(
-            [
-                ("PENDENTES — FORA DO RESULTADO", fmt_brl(geral["despesas_veiculo_pendentes"]), "destaque"),
-                ("JÁ ATRIBUÍDAS — NÃO SOMAR DE NOVO", fmt_brl(geral["despesas_veiculo_ja_atribuidas"])),
-            ],
-            colunas=2,
-        )
-        st.caption(
-            "Os gastos pendentes ainda não pertencem a frete/ciclo. Os já atribuídos "
-            "estão incluídos nas despesas financeiras de seus destinos, não são uma terceira despesa."
-        )
-        if geral["qtd_financeiros_legados_ambiguos"]:
+        if ciclo_aberto["qtd_financeiros_legados_ambiguos"]:
             st.warning(
-                f"{geral['qtd_financeiros_legados_ambiguos']} frete(s) com financeiro legado "
-                "ambíguo: a receita desses registros não foi considerada; portanto o "
-                "resultado gerencial é incompleto até a individualização."
+                "Atenção: este ciclo contém registros financeiros antigos sem separação "
+                "por frete. Esses valores não foram repetidos na receita consolidada; "
+                "a conferência e a individualização ainda são necessárias."
             )
-        if geral["qtd_despesas_ciclo_sem_fretes"]:
-            st.warning(
-                f"{geral['qtd_despesas_ciclo_sem_fretes']} despesa(s) compartilhada(s) ativa(s) "
-                "pertencem a ciclos sem fretes do tipo Ciclo. Estão incluídas na conferência "
-                "geral, mas exigem verificação do vínculo antes do fechamento."
-            )
-        st.caption(
-            "Recebido de fato é fluxo de caixa, não outra receita a somar ao negociado. "
-            "A planilha completa reproduz esta ponte na aba Conferencia_Financeira. "
-            "A conferência separa fontes financeiras; lançamentos manuais iguais em "
-            "destinos diferentes ainda exigem verificação humana."
+        st.caption("O Excel da Etapa 9 inclui Fechamento_Ciclos (com os dois componentes de despesa) e Despesas_Ciclo (lançamentos ativos e cancelados).")
+
+
+def _conferencia():
+    todas_vg_exp, _ = carregar_todas_viagens_consulta()
+    geral = reconciliar_resultado_gerencial(
+        todas_vg_exp, carregar_todas_despesas_ciclo(), carregar_todas_despesas_veiculo(),
+    )
+    st.info(
+        "Conferência de TODA a base salva, independente dos filtros do Painel Geral. "
+        "O resultado inclui custos diretos dos fretes e compartilhados dos ciclos "
+        "uma única vez. Não soma novamente abastecimentos ou despesas de veículo atribuídas."
+    )
+    exibir_indicadores(
+        [
+            ("RECEITA NEGOCIADA CONSIDERADA", fmt_brl(geral["receita_negociada_considerada"])),
+            ("DESPESAS DOS FRETES", fmt_brl(geral["despesas_fretes"])),
+            ("DESPESAS COMPARTILHADAS", fmt_brl(geral["despesas_compartilhadas"])),
+            ("DESPESAS TOTAIS CONTABILIZADAS", fmt_brl(geral["despesas_financeiras_totais"])),
+        ],
+        colunas=4,
+    )
+    exibir_indicadores(
+        [
+            ("RESULTADO OPERACIONAL PARCIAL", fmt_brl(geral["resultado_operacional_parcial"]), "destaque"),
+            ("MARGEM OPERACIONAL", f"{fmt.numero(geral['margem_operacional_pct'], 1)}%" if geral["margem_operacional_pct"] is not None else "Não calculável"),
+            ("RECEBIDO DE FATO", fmt_brl(geral["total_recebido"])),
+            ("SALDO A RECEBER", fmt_brl(geral["saldo_a_receber"]) if geral["saldo_a_receber"] is not None else "Conferir financeiro legado"),
+        ],
+        colunas=4,
+    )
+    st.markdown("**Despesas vinculadas ao veículo — controle separado**")
+    exibir_indicadores(
+        [
+            ("PENDENTES — FORA DO RESULTADO", fmt_brl(geral["despesas_veiculo_pendentes"]), "destaque"),
+            ("JÁ ATRIBUÍDAS — NÃO SOMAR DE NOVO", fmt_brl(geral["despesas_veiculo_ja_atribuidas"])),
+        ],
+        colunas=2,
+    )
+    st.caption(
+        "Os gastos pendentes ainda não pertencem a frete/ciclo. Os já atribuídos "
+        "estão incluídos nas despesas financeiras de seus destinos, não são uma terceira despesa."
+    )
+    if geral["qtd_financeiros_legados_ambiguos"]:
+        st.warning(
+            f"{geral['qtd_financeiros_legados_ambiguos']} frete(s) com financeiro legado "
+            "ambíguo: a receita desses registros não foi considerada; portanto o "
+            "resultado gerencial é incompleto até a individualização."
         )
-        st.markdown("**Possíveis duplicidades entre despesas do frete e do ciclo**")
-        alertas_cruzados = carregar_alertas_despesas_cruzadas()
-        if alertas_cruzados:
-            st.warning(
-                f"{len(alertas_cruzados)} coincidência(s) de data, categoria, valor "
-                "e demais campos entre despesas de frete e do respectivo ciclo. "
-                "Confira comprovantes antes de corrigir: duas despesas podem ser legítimas."
-            )
-            st.dataframe(
-                fmt.tabela([
-                    {
-                        **a,
-                        "Data": a["Data"].strftime("%d/%m/%Y") if a["Data"] else None,
-                    }
-                    for a in alertas_cruzados
-                ]),
-                width="stretch",
-                hide_index=True,
-            )
-        else:
-            st.caption(
-                "Nenhuma coincidência encontrada pelo critério atual. Isso não comprova "
-                "ausência de outros lançamentos repetidos; confira os comprovantes."
-            )
-        st.caption(
-            "Esta lista é somente leitura. O Excel disponibiliza os indícios "
-            "na aba Possiveis_Duplicidades; nenhum registro é excluído automaticamente."
+    if geral["qtd_despesas_ciclo_sem_fretes"]:
+        st.warning(
+            f"{geral['qtd_despesas_ciclo_sem_fretes']} despesa(s) compartilhada(s) ativa(s) "
+            "pertencem a ciclos sem fretes do tipo Ciclo. Estão incluídas na conferência "
+            "geral, mas exigem verificação do vínculo antes do fechamento."
         )
+    st.caption(
+        "Recebido de fato é fluxo de caixa, não outra receita a somar ao negociado. "
+        "A planilha completa reproduz esta ponte na aba Conferencia_Financeira. "
+        "A conferência separa fontes financeiras; lançamentos manuais iguais em "
+        "destinos diferentes ainda exigem verificação humana."
+    )
+    st.markdown("**Possíveis duplicidades entre despesas do frete e do ciclo**")
+    alertas_cruzados = carregar_alertas_despesas_cruzadas()
+    if alertas_cruzados:
+        st.warning(
+            f"{len(alertas_cruzados)} coincidência(s) de data, categoria, valor "
+            "e demais campos entre despesas de frete e do respectivo ciclo. "
+            "Confira comprovantes antes de corrigir: duas despesas podem ser legítimas."
+        )
+        st.dataframe(
+            fmt.tabela([
+                {
+                    **a,
+                    "Data": a["Data"].strftime("%d/%m/%Y") if a["Data"] else None,
+                }
+                for a in alertas_cruzados
+            ]),
+            width="stretch",
+            hide_index=True,
+        )
+    else:
+        st.caption(
+            "Nenhuma coincidência encontrada pelo critério atual. Isso não comprova "
+            "ausência de outros lançamentos repetidos; confira os comprovantes."
+        )
+    st.caption(
+        "Esta lista é somente leitura. O Excel disponibiliza os indícios "
+        "na aba Possiveis_Duplicidades; nenhum registro é excluído automaticamente."
+    )
 
-    with tab_caixa:
-        exibir_caixa(hoje, SessionLocal)
 
-    with tab_agenda:
-        exibir_agenda(todas_vg_exp, hoje)
-
+def _exportar_base(ctx):
     with st.expander("Exportação separada · base completa"):
         st.caption("Inclui todos os fretes, cadastros e históricos, independentemente dos filtros. "
                    "Para obter só a seleção, use os botões do painel ou da agenda.")
         if st.button("Preparar base completa", key="preparar_base"):
+            todas_vg_exp, desp_det_exp = carregar_todas_viagens_consulta()
+            despesas_ciclo = carregar_todas_despesas_ciclo()
+            fechamentos_salvos = consolidar_ciclos(todas_vg_exp, despesas_ciclo)
             todos_abast_exp = carregar_todos_abastecimentos()
             xlsx_bytes_completo = gerar_excel_base_completa(
-                todas_vg_exp, desp_det_exp, motoristas_db, veiculos_db, clientes_db, locais_db, fornecedores_db,
+                todas_vg_exp, desp_det_exp, ctx.motoristas_db, ctx.veiculos_db,
+                ctx.clientes_db, ctx.locais_db, ctx.fornecedores_db,
                 abastecimentos=todos_abast_exp,
                 fechamentos_ciclos=fechamentos_salvos,
                 recebimentos=carregar_todos_recebimentos(),
-                despesas_ciclo=carregar_todas_despesas_ciclo(),
+                despesas_ciclo=despesas_ciclo,
                 despesas_veiculo=carregar_todas_despesas_veiculo(),
                 atribuicoes_veiculo=carregar_historico_atribuicoes_veiculo(),
                 alertas_despesas=carregar_alertas_despesas_cruzadas(),
@@ -468,8 +496,6 @@ def render(ctx):
                 file_name=nome_download("Base_Completa_FAEG.xlsx"), mime=MIME_XLSX, width="stretch",
                 key="dl_xlsx_base_completa", on_click="ignore",
             )
-
-    render_navegacao_rodape(8, MENU_ITENS)
 
 
 def _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_cancelados, hoje):
@@ -658,16 +684,13 @@ def _resultado_painel(vg_bi_filtradas, desps_bi_filtradas, filtros, nomes, nota_
         "saldo_fmt": fmt_brl(saldo_global) if saldo_global_confiavel else "Conferir legado",
         "margem_fmt": f"{fmt.numero(margem_global, 1)}%" if margem_global is not None else "Não calculável",
     }
-    pdf_bi_bytes = gerar_pdf_relatorio_consolidado(
-        resumo_pdf_bi, ranking_cli_lista, desp_cat_lista
-    )
 
     st.caption("O PDF e o Excel usam os filtros acima. Os valores incluem as movimentações "
                "dos fretes selecionados em qualquer data. A agenda usa o vencimento de cada parcela.")
     eb1, eb2 = st.columns(2)
     with eb1:
         st.download_button(
-            "PDF da seleção", data=pdf_bi_bytes,
+            "PDF da seleção", data=partial(gerar_pdf_relatorio_consolidado, resumo_pdf_bi, ranking_cli_lista, desp_cat_lista),
             file_name=nome_download(f"FAEG_Painel_{hoje:%Y%m%d}.pdf"), mime="application/pdf",
             width="stretch", key="dl_pdf_consolidado_bi", on_click="ignore",
         )

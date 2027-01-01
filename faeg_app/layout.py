@@ -18,7 +18,8 @@ def _pedir_nova_viagem():
 
 
 def render_cabecalho_lateral():
-    """A marca abre o menu, antes da aparência e das ações de ambiente."""
+    """A marca e a base ativa identificam a sessão antes dos controles."""
+    from faeg_app import ambientes
     from faeg_app.theme import controle_aparencia
 
     with st.sidebar:
@@ -28,6 +29,8 @@ def render_cabecalho_lateral():
             'class="sidebar-logo-img" alt="FAEG" width="172" height="69" /></div>',
             unsafe_allow_html=True,
         )
+    ambientes.identificar()
+    with st.sidebar:
         controle_aparencia()
 
 

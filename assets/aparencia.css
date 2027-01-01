@@ -13,7 +13,7 @@
     --acesso-fundo: radial-gradient(ellipse at 52% 24%, #fff, #f2f6f9 73%);
     --sombra-entrada: 0 32px 80px -36px #173e633a, 0 6px 24px #103c5c09, 0 0 0 1px #173b5c13;
     --estampa: url("./app/static/rodape-claro.png");
-    --intensidade: .87;
+    --intensidade: .44;
 }
 :root[data-faeg-tema="escuro"] {
     color-scheme: dark;
@@ -30,7 +30,7 @@
     --acesso-fundo: radial-gradient(ellipse at 52% 24%, #102f46, #071522 73%);
     --sombra-entrada: 0 28px 82px -28px #0009, 0 0 0 1px #30485a;
     --estampa: url("./app/static/rodape-escuro.png");
-    --intensidade: .075;
+    --intensidade: .042;
     --wash: #071725;
     --card: var(--cor-painel);
     --ink: var(--cor-titulo);
@@ -56,27 +56,18 @@
     --alert-ink: var(--cor-amarela);
 }
 
-/* A faixa acompanha o fim da página. Não cobre a navegação nem recebe cliques. */
-[data-testid=stMainBlockContainer] { isolation: isolate; position: relative; }
-[data-testid=stMainBlockContainer]::after {
+/* Uma única camada cobre a área de trabalho. Fichas e campos permanecem opacos. */
+[data-testid=stMain] { isolation: isolate; }
+[data-testid=stMain]::before {
     content: "";
-    display: block;
-    position: relative;
-    height: 72px;
-    margin: 12px 0 -26px;
-    background: var(--estampa) center bottom / 560px auto repeat;
+    position: fixed;
+    inset: 0;
+    background: var(--estampa) center top / clamp(480px, 46vw, 720px) auto repeat;
     opacity: var(--intensidade);
-    mask-image: linear-gradient(to top, black, transparent);
     pointer-events: none;
     z-index: -1;
 }
-[data-testid=stMainBlockContainer]:has(.st-key-acesso_faeg)::after {
-    position: absolute;
-    inset: auto 0 0;
-    height: min(26vh, 210px);
-    margin: 0;
-}
-:root:not([data-faeg-tema=escuro]) [data-testid=stMainBlockContainer]::after {
+:root:not([data-faeg-tema=escuro]) [data-testid=stMain]::before {
     mix-blend-mode: multiply;
 }
 .faeg-aparencia {
@@ -115,10 +106,10 @@
     box-shadow: 0 1px 4px #00182a29;
 }
 .faeg-aparencia button:focus-visible { outline: 2px solid var(--cor-azul); outline-offset: 2px; }
-/* O fundo mede 32 px. Nos telefones, a área de toque continua com 44 px. */
+/* O fundo mede 36 px. Nos telefones, a área de toque continua com 44 px. */
 [data-testid=stSidebar] .faeg-aparencia {
-    --largura-modo: 2.375rem;
-    --altura-modo: 2.125rem;
+    --largura-modo: 3.5rem;
+    --altura-modo: 2.25rem;
     position: relative;
     isolation: isolate;
     margin: 0 auto;
@@ -135,7 +126,8 @@
     position: absolute;
     inset: 50% 0 auto;
     transform: translateY(-50%);
-    height: 2rem;
+    box-sizing: border-box;
+    height: 2.25rem;
     border: 1px solid #3c5b71;
     border-radius: 2rem;
     background: #0a2032;
@@ -157,7 +149,7 @@
     content: "";
     position: absolute;
     z-index: -1;
-    height: 1.625rem;
+    height: 1.875rem;
     width: calc(100% - 2px);
     border-radius: 2rem;
 }
@@ -170,7 +162,7 @@
 [data-testid=stSidebar] .faeg-aparencia span { display: none; }
 @media (max-width: 48rem), (pointer: coarse) {
     [data-testid=stSidebar] .faeg-aparencia {
-        --largura-modo: 44px;
+        --largura-modo: 3.25rem;
         --altura-modo: 44px;
     }
 }

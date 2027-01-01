@@ -1,4 +1,6 @@
 """Filtros e downloads compartilhados por Relatórios e Consultas."""
+from functools import partial
+
 from faeg_app.horario import hoje_local
 
 import streamlit as st
@@ -41,7 +43,8 @@ def escolher_periodo(prefixo, hoje, *, coluna_agenda=None, caixa=False):
 
 
 def baixar_selecao(viagens, despesas, descricao, prefixo):
-    st.download_button("Excel da seleção", data=excel_selecao(viagens, despesas, descricao),
+    # O download recebe a seleção desta tela. A função adiada não lê sessão ou banco.
+    st.download_button("Excel da seleção", data=partial(excel_selecao, viagens, despesas, descricao),
                        file_name=nome_download(f"FAEG_{prefixo}_{hoje_local():%Y%m%d}.xlsx"), mime=MIME_XLSX,
                        key=f"dl_excel_{prefixo}", width="stretch", on_click="ignore")
 
@@ -80,9 +83,9 @@ def exibir_caixa(hoje, abrir):
         st.warning("Há movimentações a conferir. Os valores dessas linhas ficam fora dos totais.")
     st.dataframe(caixa.linhas(itens), hide_index=True, width="stretch")
     c, d = st.columns(2)
-    c.download_button("PDF do caixa", caixa.pdf(itens, descricao), file_name=nome_download(f"FAEG_Caixa_{hoje:%Y%m%d}.pdf"),
+    c.download_button("PDF do caixa", partial(caixa.pdf, itens, descricao), file_name=nome_download(f"FAEG_Caixa_{hoje:%Y%m%d}.pdf"),
                       mime="application/pdf", key="dl_pdf_caixa", width="stretch", on_click="ignore")
-    d.download_button("Excel do caixa", caixa.excel(itens, descricao), file_name=nome_download(f"FAEG_Caixa_{hoje:%Y%m%d}.xlsx"),
+    d.download_button("Excel do caixa", partial(caixa.excel, itens, descricao), file_name=nome_download(f"FAEG_Caixa_{hoje:%Y%m%d}.xlsx"),
                       mime=MIME_XLSX, key="dl_xlsx_caixa", width="stretch", on_click="ignore")
 
 
@@ -131,9 +134,9 @@ def exibir_agenda(viagens, hoje):
     st.dataframe(fmt.tabela([p.linha() for p in itens]), hide_index=True, width="stretch",
                  column_config={"Vencimento": st.column_config.DateColumn(format="DD/MM/YYYY")})
     pdf, excel = st.columns(2)
-    pdf.download_button("PDF da agenda", pdf_agenda(itens, descricao),
+    pdf.download_button("PDF da agenda", partial(pdf_agenda, itens, descricao),
                         file_name=nome_download(f"FAEG_Agenda_{hoje:%Y%m%d}.pdf"), mime="application/pdf",
                         key="dl_agenda_pdf", width="stretch", on_click="ignore")
-    excel.download_button("Excel da agenda", excel_agenda(itens, descricao),
+    excel.download_button("Excel da agenda", partial(excel_agenda, itens, descricao),
                           file_name=nome_download(f"FAEG_Agenda_{hoje:%Y%m%d}.xlsx"), mime=MIME_XLSX,
                           key="dl_agenda_excel", width="stretch", on_click="ignore")

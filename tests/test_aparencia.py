@@ -58,7 +58,6 @@ from faeg_app.layout import render_cabecalho_lateral
 from faeg_app.theme import aplicar_tema
 aplicar_tema()
 render_cabecalho_lateral()
-ambientes.identificar()
 ambientes.controle_troca()
 """)
     t.session_state["_duplo_faeg"] = True
@@ -69,8 +68,8 @@ ambientes.controle_troca()
     assert "sidebar-logo-img" in itens[0].value
     assert "./app/static/logo_faeg.png" in itens[0].value and "base64" not in itens[0].value
     assert sum(x.type == "markdown" and "sidebar-brand" in x.value for x in itens) == 1
-    assert itens[1].type == "html" and itens[1].proto.body == theme.seletor()
-    assert itens[2].type == ("warning" if ambiente == "homologacao" else "caption")
+    assert itens[1].type == ("warning" if ambiente == "homologacao" else "caption")
+    assert itens[2].type == "html" and itens[2].proto.body == theme.seletor()
     assert itens[3].type == "popover"
 
 @pytest.mark.parametrize("origem, destino", [("producao", "Testes"), ("homologacao", "Oficial")])

@@ -51,7 +51,6 @@ exigir_esquema_compativel()
 verificar_pendencia(st, engine)
 aplicar_tema()
 render_cabecalho_lateral()
-ambientes.identificar()
 ambientes.controle_troca()
 
 from faeg_app.recuperacao_ui import processar_pedido, proteger_ficha

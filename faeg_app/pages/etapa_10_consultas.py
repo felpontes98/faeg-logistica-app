@@ -15,6 +15,41 @@ from faeg_app.core import (
 from faeg_app.relatorios_ui import baixar_selecao, escolher_periodo, hoje_local
 
 
+TAMANHO_PAGINA = 50
+
+
+def _pagina(filtradas, filtros):
+    """Limita apenas tabela e ações. Os totais e o arquivo usam a seleção completa."""
+    estado = st.session_state
+    if estado.get("_consulta_filtros") != filtros:
+        estado["_consulta_filtros"] = filtros
+        estado.pop("consulta_pagina", None)
+        estado.pop("sel_abrir_viagem_consulta", None)
+
+    total = len(filtradas)
+    if total <= TAMANHO_PAGINA:
+        estado.pop("consulta_pagina", None)
+        return filtradas
+    paginas = (total + TAMANHO_PAGINA - 1) // TAMANHO_PAGINA
+    opcoes = [*range(1, paginas + 1), 0]
+    if estado.get("consulta_pagina", 1) not in opcoes:
+        estado.pop("consulta_pagina", None)
+    def rotulo(n):
+        if not n:
+            return f"Todos os {total} fretes"
+        inicio = (n - 1) * TAMANHO_PAGINA + 1
+        return f"{n} de {paginas} · {inicio}–{min(n * TAMANHO_PAGINA, total)}"
+
+    coluna, nota = st.columns([1, 2], vertical_alignment="bottom")
+    numero = coluna.selectbox("Página", opcoes, format_func=rotulo, key="consulta_pagina")
+    nota.caption(f"Totais e Excel incluem os {total} fretes filtrados. "
+                 "Para ordenar a lista inteira, escolha todos os fretes.")
+    if not numero:
+        return filtradas
+    inicio = (numero - 1) * TAMANHO_PAGINA
+    return filtradas[inicio:inicio + TAMANHO_PAGINA]
+
+
 def render(ctx):
     MENU_ITENS = ctx.menu_itens
 
@@ -128,6 +163,8 @@ def render(ctx):
         st.info(f"{len(canceladas)} cancelada(s) fora da cobrança. "
                 f"Recebimentos para conferir já incluídos no caixa: "
                 f"{fmt_brl(sum(v['total_recebido'] for v in canceladas))}.")
+    visiveis = _pagina(filtradas, (periodo, termo_busca.strip().lower(), filtro_tipo_vg,
+                                      filtro_situacao, filtro_financeiro, filtro_origem))
     if not filtradas:
         st.info("Nenhuma viagem encontrada para os filtros aplicados.")
     else:
@@ -158,7 +195,7 @@ def render(ctx):
                     "Despesas": fmt_brl(v["total_despesas"]),
                     "Saldo parcial (sem custos comuns)": fmt_brl(v["resultado_liquido"]),
                 }
-                for v in filtradas
+                for v in visiveis
             ]
         )
         st.dataframe(df_cons, width="stretch", hide_index=True)
@@ -166,8 +203,10 @@ def render(ctx):
         st.markdown('<div class="sec-subtitle">Abrir Viagem para Visualizar ou Editar</div>', unsafe_allow_html=True)
         ac1, ac2, ac3 = st.columns([2.6, 1.3, 1.7], vertical_alignment="bottom")
         opcoes_abrir = {
-            v["id_viagem"]: f"{v['codigo_viagem']} — {v['cliente']} ({v['rota']})" for v in filtradas
+            v["id_viagem"]: f"{v['codigo_viagem']} — {v['cliente']} ({v['rota']})" for v in visiveis
         }
+        if st.session_state.get("sel_abrir_viagem_consulta") not in opcoes_abrir:
+            st.session_state.pop("sel_abrir_viagem_consulta", None)
         with ac1:
             vg_escolhida_abrir = st.selectbox(
                 "SELECIONE A VIAGEM",
@@ -175,7 +214,7 @@ def render(ctx):
                 format_func=lambda x: opcoes_abrir[x],
                 key="sel_abrir_viagem_consulta",
             )
-        selecionada = next((v for v in filtradas if v["id_viagem"] == vg_escolhida_abrir), None)
+        selecionada = next((v for v in visiveis if v["id_viagem"] == vg_escolhida_abrir), None)
         if selecionada and selecionada.get("alerta_historico"):
             aviso = selecionada["alerta_historico"]
             if aviso.startswith("Legado"):
