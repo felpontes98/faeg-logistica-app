@@ -85,6 +85,10 @@ def render_sidebar(ctx):
             "10. Consultas Gerais",
             "11. Cadastros Gerais",
         ]
+        # Após limpar a sessão, o navegador ainda pode ter o botão da base
+        # anterior marcado. Enviar explicitamente a seleção vazia ao painel.
+        if "menu_operacional_radio" not in st.session_state:
+            st.session_state["menu_operacional_radio"] = None
         aba_ativa = st.radio(
             "Menu Operacional",
             MENU_ITENS, index=None,
