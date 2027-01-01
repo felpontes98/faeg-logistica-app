@@ -120,7 +120,7 @@ def render(ctx):
             soma_desp += item["valor_total"]
             col_t1, col_t2, col_t3, col_t4, col_t5 = st.columns([2.2, 2.4, 1.2, 1.3, 0.7])
             col_t1.markdown(
-                f"**{escape(str(item['tipo_despesa']))}**  \n<span style='font-size:0.78rem;color:#64748B;'>{escape(str(item['fornecedor']))}</span>",
+                f"**{escape(str(item['tipo_despesa']))}**  \n<span style='font-size:0.78rem;color:var(--slate, #64748B);'>{escape(str(item['fornecedor']))}</span>",
                 unsafe_allow_html=True,
             )
             col_t2.markdown(f"{item['descricao_detalhe']}")
@@ -181,9 +181,9 @@ def render(ctx):
 
         st.markdown(
             f"""
-                <div class="faeg-recebimento-banner" style="border-left-color:#F34D25;">
+                <div class="faeg-recebimento-banner" style="border-left-color:var(--cor-destaque, #F34D25);">
                     <span class="faeg-recebimento-label">{"Total do frete" if viagem_sel_id else "Total do rascunho"}</span>
-                    <span class="faeg-recebimento-val" style="color:#F34D25;">{fmt_brl(soma_desp)}</span>
+                    <span class="faeg-recebimento-val" style="color:var(--cor-destaque, #F34D25);">{fmt_brl(soma_desp)}</span>
                 </div>
                 """,
             unsafe_allow_html=True,

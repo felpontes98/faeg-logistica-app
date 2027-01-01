@@ -101,8 +101,8 @@ def _chave():
 def _cabecalho(previa):
     resumo = f"{numero(previa.km, 1)} km · {_tempo(previa.minutos)}"
     st.html('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;'
-            'justify-content:space-between;color:#163650"><b>Mapa do percurso</b>'
-            '<span style="background:#e6f0f8;padding:5px 10px;border-radius:7px;'
+            'justify-content:space-between;color:var(--ink, #163650)"><b>Mapa do percurso</b>'
+            '<span style="background:var(--cool, #e6f0f8);padding:5px 10px;border-radius:7px;'
             'font-size:13px;font-weight:650">' + escape(resumo) + '</span></div>')
 
 

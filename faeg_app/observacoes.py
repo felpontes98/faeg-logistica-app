@@ -9,7 +9,7 @@ def aviso(registro, rotulo):
     if nota:
         st.html(
             '<div role="note" style="border-left:3px solid #d99c2a;border-radius:5px;'
-            'background:#fff5dc;color:#684309;padding:9px 12px;line-height:1.5;'
+            'background:var(--alert-bg, #fff5dc);color:var(--alert-ink, #684309);padding:9px 12px;line-height:1.5;'
             'overflow-wrap:anywhere;font-size:13px"><b>' + escape(rotulo)
             + ' · Nota interna</b><br><span style="white-space:pre-wrap">'
             + escape(nota) + '</span></div>'

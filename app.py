@@ -27,7 +27,7 @@ exigir_liberacao(provedor)
 from faeg_app.bootstrap import exigir_esquema_compativel
 from faeg_app.context import PageContext
 from faeg_app.core import carregar_estado_viagem, carregar_listas_base, preparar_modelo
-from faeg_app.layout import render_sidebar, render_top_context
+from faeg_app.layout import render_cabecalho_lateral, render_sidebar, render_top_context
 from faeg_app.vinculos_ui import preparar_vinculos, focar_etapa
 from faeg_app.theme import aplicar_tema
 from faeg_app.cep import consultar_viacep
@@ -50,6 +50,7 @@ from faeg_app.gravacao import controles_pendencia, verificar_pendencia
 exigir_esquema_compativel()
 verificar_pendencia(st, engine)
 aplicar_tema()
+render_cabecalho_lateral()
 ambientes.identificar()
 ambientes.controle_troca()
 

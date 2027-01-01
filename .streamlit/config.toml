@@ -1,3 +1,7 @@
+[server]
+# Somente a marca e os dois grafismos, sem arquivos de operação.
+enableStaticServing = true
+
 [theme]
 base = "light"
 primaryColor = "#B43512"

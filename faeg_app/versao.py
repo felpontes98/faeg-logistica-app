@@ -11,7 +11,9 @@ def identificacao():
                                          "assets/faeg_styles.html", "assets/logo_faeg.png",
                                          "assets/montserrat-latin.woff2", "assets/formatacao.js",
                                          "assets/celular.js", "assets/acesso.css", "assets/estrada.svg",
-                                         "assets/google.png", "assets/google-sans.woff2")]
+                                         "assets/google.png", "assets/google-sans.woff2",
+                                         "assets/aparencia.css", "assets/aparencia.js",
+                                         "static/logo_faeg.png", "static/rodape-claro.png", "static/rodape-escuro.png")]
     for pasta in ("faeg_app", "views", "database"):
         arquivos.extend(sorted((raiz / pasta).rglob("*.py"), key=lambda p: p.as_posix()))
     codigo = sha256()
@@ -22,4 +24,4 @@ def identificacao():
             if arquivo.suffix not in {".png", ".woff2"}:
                 dados = dados.replace(b"\r\n", b"\n")
             codigo.update(sha256(dados).digest())
-    return "F03 · v1.3.10 · " + codigo.hexdigest()[:12]
+    return "F03 · v1.3.11 · " + codigo.hexdigest()[:12]

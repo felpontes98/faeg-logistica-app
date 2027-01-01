@@ -202,7 +202,7 @@ def render(ctx, *, consultar_cep=None):
                         mid = m["id_motorista"]
                         lm1, lm2, lm3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         lm1.markdown(
-                            f"**{escape(str(m['nome_completo']))}** <span style='color:#64748B;font-size:0.78rem;'>| CNH: {escape(str(m['cnh_numero']))} ({escape(str(m['cnh_categoria']))}) | {escape(str(m.get('vinculo') or '-'))}</span>",
+                            f"**{escape(str(m['nome_completo']))}** <span style='color:var(--slate, #64748B);font-size:0.78rem;'>| CNH: {escape(str(m['cnh_numero']))} ({escape(str(m['cnh_categoria']))}) | {escape(str(m.get('vinculo') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
                         if lm2.button("Editar", key=f"ed_m_{mid}", width="stretch"):
@@ -392,7 +392,7 @@ def render(ctx, *, consultar_cep=None):
                         vid = v["id_veiculo"]
                         lv1, lv2, lv3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         lv1.markdown(
-                            f"**{escape(str(v['descricao_marca']))}** <span style='color:#64748B;font-size:0.78rem;'>| Placa: {escape(fmt.placa(v['placa']))} | {escape(str(v.get('tipo_veiculo') or '-'))}</span>",
+                            f"**{escape(str(v['descricao_marca']))}** <span style='color:var(--slate, #64748B);font-size:0.78rem;'>| Placa: {escape(fmt.placa(v['placa']))} | {escape(str(v.get('tipo_veiculo') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
                         if lv2.button("Editar", key=f"ed_v_{vid}", width="stretch"):
@@ -602,7 +602,7 @@ def render(ctx, *, consultar_cep=None):
                         ft_txt = f" ({c['nome_fantasia']})" if c.get("nome_fantasia") else ""
                         cid_txt = f" — {c['cidade']}/{c['uf']}" if (c.get("cidade") or c.get("uf")) else ""
                         lc1.markdown(
-                            f"**{escape(str(c['razao_social']))}**{escape(str(ft_txt))} <span style='color:#64748B;font-size:0.78rem;'>| Doc: {escape(fmt.documento(c['cnpj_cpf']))}{escape(str(cid_txt))}</span>",
+                            f"**{escape(str(c['razao_social']))}**{escape(str(ft_txt))} <span style='color:var(--slate, #64748B);font-size:0.78rem;'>| Doc: {escape(fmt.documento(c['cnpj_cpf']))}{escape(str(cid_txt))}</span>",
                             unsafe_allow_html=True,
                         )
                         if lc2.button("Editar", key=f"ed_c_{cid}", width="stretch"):
@@ -828,7 +828,7 @@ def render(ctx, *, consultar_cep=None):
                         cli_l = cli_map_cad.get(l.get("id_cliente"))
                         cli_tag = f" [Cli: {cli_l['razao_social']}]" if cli_l else ""
                         ll_1.markdown(
-                            f"**#{l['id_local']} · {escape(str(l['nome_local']))}**{escape(str(cid_l_txt))} <span style='color:#64748B;font-size:0.78rem;'>| {escape(str(l.get('restricao_horario') or 'Sem restrição'))}{escape(str(cli_tag))}</span>",
+                            f"**#{l['id_local']} · {escape(str(l['nome_local']))}**{escape(str(cid_l_txt))} <span style='color:var(--slate, #64748B);font-size:0.78rem;'>| {escape(str(l.get('restricao_horario') or 'Sem restrição'))}{escape(str(cli_tag))}</span>",
                             unsafe_allow_html=True,
                         )
                         if ll_2.button("Editar", key=f"ed_l_{lid}", width="stretch"):
@@ -1008,7 +1008,7 @@ def render(ctx, *, consultar_cep=None):
                         lf1, lf2, lf3 = st.columns([5.8, 0.88, 0.88], vertical_alignment="center")
                         rz_f_txt = f" ({f['razao_social']})" if f.get("razao_social") else ""
                         lf1.markdown(
-                            f"**{escape(str(f['nome_fantasia']))}**{escape(str(rz_f_txt))} <span style='color:#64748B;font-size:0.78rem;'>| {escape(str(f.get('categoria_servico') or '-'))}</span>",
+                            f"**{escape(str(f['nome_fantasia']))}**{escape(str(rz_f_txt))} <span style='color:var(--slate, #64748B);font-size:0.78rem;'>| {escape(str(f.get('categoria_servico') or '-'))}</span>",
                             unsafe_allow_html=True,
                         )
                         if lf2.button("Editar", key=f"ed_f_{fid}", width="stretch"):

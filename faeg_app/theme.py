@@ -22,6 +22,33 @@ def formatacao():
                      for nome in ("formatacao.js", "celular.js"))
 
 
+@lru_cache(maxsize=1)
+def aparencia():
+    """Recursos locais compartilhados pelas telas de entrada e pela operação."""
+    pasta = Path(__file__).resolve().parents[1] / "assets"
+    css = (pasta / "aparencia.css").read_text(encoding="utf-8")
+    return "<style>" + css + "</style>"
+
+
+@lru_cache(maxsize=1)
+def seletor():
+    opcoes = (("claro", "Claro"), ("escuro", "Escuro"), ("auto", "Automático"))
+    botoes = "".join(
+        f'<button type="button" data-cor="{modo}" title="{nome}" aria-label="{nome}">'
+        f'<span>{nome}</span></button>'
+        for modo, nome in opcoes
+    )
+    js = (Path(__file__).resolve().parents[1] / "assets" / "aparencia.js").read_text(encoding="utf-8")
+    return (f'<div class="faeg-aparencia" role="group" aria-label="Aparência">{botoes}</div>'
+            f'<script>{js}</script>')
+
+
+def controle_aparencia():
+    # HTML estático, sem interpolação de fichas, credenciais ou conteúdo de usuários.
+    st.html(aparencia())
+    st.html(seletor(), unsafe_allow_javascript=True)
+
+
 def aplicar_tema():
     st.markdown(estilos(), unsafe_allow_html=True)
     # Somente o arquivo estático da aplicação. Nunca interpolar dados do usuário.

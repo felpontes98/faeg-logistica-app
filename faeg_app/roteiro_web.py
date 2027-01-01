@@ -27,12 +27,12 @@ def _lista(pontos):
         acao = acao.replace(" (realizada)", " ✓")
         fim=i==len(pontos)
         cor="#bb4417" if fim else "#174b72"
-        eixo="" if fim else '<span style="position:absolute;background:#c6d8e6;top:23px;bottom:0;width:2px;left:13px"></span>'
+        eixo="" if fim else '<span style="position:absolute;background:var(--rule, #c6d8e6);top:23px;bottom:0;width:2px;left:13px"></span>'
         linhas.append(f"""<div style="position:relative;padding:0 0 {4 if fim else 16}px 41px;line-height:1.5">{eixo}
         <span style="position:absolute;top:1px;left:0;background:{cor};color:white;font-weight:700;font-size:13px;
         border-radius:50%;width:28px;line-height:28px;text-align:center">{i}</span>
-        <strong style="font-size:14px;color:#102f4a">{escape(acao)}</strong><br>
-        <span style="font-size:13px;color:#435f76;overflow-wrap:anywhere">{escape(rua or "Complete o endereço")}</span></div>""")
+        <strong style="font-size:14px;color:var(--ink, #102f4a)">{escape(acao)}</strong><br>
+        <span style="font-size:13px;color:var(--slate, #435f76);overflow-wrap:anywhere">{escape(rua or "Complete o endereço")}</span></div>""")
     st.html('<div style="margin:6px 0">'+"".join(linhas)+'</div>')
 
 
@@ -131,11 +131,11 @@ def _painel(viagens):
             titulo = grupo.titulo
             if len(grupos) > 1:
                 titulo = " · ".join(titulo.split(" · ")[-2:])
-            st.html(f'<div style="font-size:12px;font-weight:700;color:#a13b16;letter-spacing:.04em">'
+            st.html(f'<div style="font-size:12px;font-weight:700;color:var(--cor-destaque, #a13b16);letter-spacing:.04em">'
                     f'{escape(" · ".join(codigos))}</div>'
-                    f'<div style="font-size:18px;color:#14344e;font-weight:750;margin-top:4px">'
+                    f'<div style="font-size:18px;color:var(--ink, #14344e);font-weight:750;margin-top:4px">'
                     f'{len(pontos)} {"paradas" if len(pontos)>1 else "parada"}</div>'
-                    f'<div style="font-size:12px;color:#435f76;margin:4px 0 8px">{escape(titulo)}</div>')
+                    f'<div style="font-size:12px;color:var(--slate, #435f76);margin:4px 0 8px">{escape(titulo)}</div>')
             _lista(pontos)
             for rotulo, nota in dict.fromkeys(item for t in tarefas for item in t.avisos):
                 aviso({"observacao_interna": nota}, rotulo or "Cadastro")

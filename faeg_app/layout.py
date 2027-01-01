@@ -8,7 +8,6 @@ from faeg_app.core import (
     formatar_rota_exibicao, get_campo, salvar_viagem_completa,
     situacao_financeira_por_recebimentos,
 )
-from faeg_app.reporting import carregar_logo_base64
 from faeg_app import peso, rotas
 from faeg_app.agenda_ui import resumo_lateral
 
@@ -18,26 +17,25 @@ def _pedir_nova_viagem():
     _abrir_viagem_para_edicao(0, "1. Frota FAEG")
 
 
+def render_cabecalho_lateral():
+    """A marca abre o menu, antes da aparência e das ações de ambiente."""
+    from faeg_app.theme import controle_aparencia
+
+    with st.sidebar:
+        # A mesma URL usada na entrada permite ao navegador reaproveitar a marca.
+        st.markdown(
+            '<div class="sidebar-brand"><img src="./app/static/logo_faeg.png" '
+            'class="sidebar-logo-img" alt="FAEG" width="172" height="69" /></div>',
+            unsafe_allow_html=True,
+        )
+        controle_aparencia()
+
+
 def render_sidebar(ctx):
     """Retorna aba ativa, próximo código e a lista de etapas."""
     viagens_db = ctx.viagens_db
     viagem_sel_id = ctx.viagem_sel_id
     with st.sidebar:
-        logo_b64 = carregar_logo_base64()
-        if logo_b64:
-            icone_marca_html = f'<img src="{logo_b64}" class="sidebar-logo-img" alt="FAEG" />'
-        else:
-            icone_marca_html = '<div class="sidebar-monogram-fallback">FAEG</div>'
-
-        st.markdown(
-            f"""
-        <div class="sidebar-brand">
-            {icone_marca_html}
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-
         prox_cod_sidebar = calcular_proximo_codigo_viagem(viagens_db)
         cod_ativo_sidebar = get_campo("id_viagem_label", prox_cod_sidebar)
         from faeg_app.core import _mudar_aba_callback, ha_edicao

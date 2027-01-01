@@ -1,5 +1,6 @@
 """Entrada FAEG. Executar antes de importar o núcleo, os relatórios e o banco."""
 import base64
+from contextlib import contextmanager
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,6 +10,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import streamlit as st
+
+from faeg_app.theme import controle_aparencia
 
 GOOGLE = "https://accounts.google.com/.well-known/openid-configuration"
 PASTA = Path(__file__).resolve().parents[1] / "assets"
@@ -119,7 +122,7 @@ def estilos():
     texto = (PASTA / "acesso.css").read_text(encoding="utf-8")
     for marca, arquivo in (("MONTSERRAT", "montserrat-latin.woff2"),
                            ("FONTE_G", "google-sans.woff2"), ("ICONE_G", "google.png"),
-                           ("CENA", "estrada.svg"), ("MARCA", "logo_faeg.png")):
+                           ("CENA", "estrada.svg"),):
         texto = texto.replace("__" + marca + "__", base64.b64encode((PASTA / arquivo).read_bytes()).decode())
     return "<style>" + texto + "</style>"
 
@@ -155,35 +158,46 @@ def lateral(provedor, conta, vencimento):
         confirmar_saida(provedor)
 
 
+@contextmanager
+def painel_entrada(titulo, texto, *, ambientes=False):
+    st.html(estilos())
+    with st.container(key="acesso_faeg"):
+        st.html('<div class="marca-faeg" role="img" aria-label="FAEG Soluções Empresariais e Logísticas"></div>'
+                '<div class="titulo-faeg">Gestão logística</div>')
+        with st.container(key="entrada_faeg"):
+            categoria = "Ambientes" if ambientes else "Acesso à plataforma"
+            simbolo = "ambientes" if ambientes else "acesso"
+            st.html(f'<div class="texto-faeg"><div class="categoria-faeg categoria-{simbolo}">'
+                    f'{categoria}</div>'
+                    f'<h1>{escape(titulo)}</h1><p>{escape(texto)}</p></div>')
+            yield
+    controle_aparencia()
+
+
 def mostrar(provedor, situacao, dados):
     identificador = dados["sub"] if situacao == "sem_permissao" else None
     if situacao == "sem_permissao":
         situacao = "negado"
-    st.html(estilos())
-    with st.container(key="acesso_faeg"):
-        st.html('<div class="marca-faeg" role="img" aria-label="FAEG Soluções Empresariais e Logística"></div>'
-                '<div class="titulo-faeg">Gestão logística</div>')
-        with st.container(key="entrada_faeg"):
-            titulo, texto = {
-                "inicio": ("Entrar no sistema", "Use sua conta Google autorizada pela FAEG."),
-                "negado": ("Conta sem acesso", "Essa conta não tem acesso à FAEG. Selecione outra conta ou procure o responsável pelo sistema."),
-                "expirado": ("Sessão encerrada", "Para continuar, entre novamente com sua conta Google."),
-                "indisponivel": ("Acesso indisponível", "A entrada com Google ainda não está configurada. Procure o responsável pelo sistema."),
-            }[situacao]
-            st.html(f'<div class="texto-faeg"><h1>{titulo}</h1><p>{texto}</p></div>')
-            if situacao == "inicio":
-                if st.button("Entrar com o Google", key="acesso_google", width="stretch"):
-                    provedor.entrar()
-            elif situacao in ("expirado", "negado"):
-                if st.button("Voltar ao login", key="acesso_voltar", width="stretch", icon=":material/arrow_back:"):
-                    sair(provedor)
-                    st.stop()
-            with st.expander("Precisa de ajuda?"):
-                st.write("Use a conta Google que recebeu autorização. Se houver mais de uma conta no aparelho, confira qual escolheu. A FAEG não solicita sua senha do Google.")
-                if identificador:
-                    st.write("Identificador desta conta Google para conferência privada com o responsável pelo sistema.")
-                    st.code(identificador, language=None)
-            st.html('<div class="restrito-faeg">Acesso restrito à equipe FAEG</div>')
+    titulo, texto = {
+        "inicio": ("Entrar no sistema", "Use sua conta Google autorizada pela FAEG."),
+        "negado": ("Conta sem acesso", "Essa conta não tem acesso à FAEG. Selecione outra conta ou procure o responsável pelo sistema."),
+        "expirado": ("Sessão encerrada", "Para continuar, entre novamente com sua conta Google."),
+        "indisponivel": ("Acesso indisponível", "A entrada com Google ainda não está configurada. Procure o responsável pelo sistema."),
+    }[situacao]
+    with painel_entrada(titulo, texto):
+        if situacao == "inicio":
+            if st.button("Entrar com o Google", key="acesso_google", width="stretch"):
+                provedor.entrar()
+        elif situacao in ("expirado", "negado"):
+            if st.button("Voltar ao login", key="acesso_voltar", width="stretch", icon=":material/arrow_back:"):
+                sair(provedor)
+                st.stop()
+        with st.expander("Precisa de ajuda?"):
+            st.write("Use a conta Google que recebeu autorização. Se houver mais de uma conta no aparelho, confira qual escolheu. A FAEG não solicita sua senha do Google.")
+            if identificador:
+                st.write("Identificador desta conta Google para conferência privada com o responsável pelo sistema.")
+                st.code(identificador, language=None)
+        st.html('<div class="restrito-faeg">Acesso restrito à equipe FAEG</div>')
 
 
 def exigir_acesso(provedor):

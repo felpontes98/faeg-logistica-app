@@ -36,7 +36,9 @@ st.success(escolher(SimpleNamespace(virada_faeg=True)))
     app.secrets["ambiente_teste"] = {"liberada": True}
     app.run()
     assert not app.exception and not app.success
-    assert [x.label for x in app.button[:2]] == ["Entrar no oficial", "Entrar em testes"]
+    assert [x.key for x in app.button[:2]] == ["entrar_oficial", "entrar_testes"]
+    assert "Operação oficial" in app.button[0].label
+    assert "Ambiente de testes" in app.button[1].label
     app.button[1].click().run()
     assert app.success[0].value == "homologacao"
     app.query_params["ambiente"] = ["invalido"]
