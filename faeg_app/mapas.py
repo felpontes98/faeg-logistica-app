@@ -29,6 +29,9 @@ class Ponto:
     lat: float
     lon: float
     tipo: str
+    cidade: str = ""
+    uf: str = ""
+    numero: str = ""
 
 
 @dataclass(frozen=True)
@@ -107,14 +110,14 @@ def _requisicao(chave, servico, params, corpo=None):
     if dados and len(dados) > 4500000:
         raise Indisponivel("Trajeto muito longo para desenhar. Consulte por trechos.")
     req = request.Request(url, data=dados, headers={"Content-Type": "application/json",
-                                                   "User-Agent": "FAEG-Logistica/1.3.8"})
+                                                   "User-Agent": "FAEG-Logistica/1.3.10"})
     with _trava:
         pausa = _proxima - time.monotonic()
         if pausa > 0:
             time.sleep(pausa)
         _proxima = time.monotonic() + .27
     try:
-        with request.build_opener(_SemRedirecionar()).open(req, timeout=12) as resposta:
+        with request.build_opener(_SemRedirecionar()).open(req, timeout=20 if servico == "mapa" else 12) as resposta:
             conteudo = resposta.read(8_000_001)
         if len(conteudo) > 8_000_000:
             raise ValueError()
@@ -147,7 +150,10 @@ def localizar(chave, texto):
             lon, lat = _coordenada(item["lon"], item["lat"])
             if -35 <= lat <= 6 and -75 <= lon <= -32:
                 opcoes.setdefault((lon, lat), Ponto(str(item["formatted"])[:320], lat, lon,
-                                                   item.get("result_type", "")))
+                                                   item.get("result_type", ""),
+                                                   str(item.get("city") or item.get("town") or ""),
+                                                   str(item.get("state_code") or ""),
+                                                   str(item.get("housenumber") or "")))
         return tuple(opcoes.values())
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         raise Indisponivel("Resposta de endereço incompleta. Revise o ponto.") from None
@@ -174,18 +180,29 @@ def interpretar(resposta, criterio, pontos):
         raise Indisponivel("Trajeto incompleto para esses pontos. Confira o acesso rodoviário.") from None
 
 
-def alternativas(chave, pontos, perfil):
+def _locais(pontos, perfil):
     if perfil not in PERFIS or not 2 <= len(pontos) <= LIMITE:
         raise ValueError("Confira as paradas e o perfil de veículo.")
     if any((a.lat, a.lon) == (b.lat, b.lon) for a, b in zip(pontos, pontos[1:])):
         raise ValueError("Há pontos consecutivos iguais. Confira o endereço ou separe os trechos.")
-    locais = "|".join(f"{p.lat:.6f},{p.lon:.6f}" for p in pontos)
+    return "|".join(f"{p.lat:.6f},{p.lon:.6f}" for p in pontos)
+
+
+def caminho_unico(chave, pontos, perfil, criterio="balanced"):
+    """Só uma rota para a prévia. O comparativo completo continua na ficha."""
+    locais = _locais(pontos, perfil)
+    if criterio not in CRITERIOS:
+        raise ValueError("Critério de trajeto desconhecido.")
+    resp = _requisicao(chave, "rota", dict(waypoints=locais, mode=perfil, type=criterio,
+            lang="pt", units="metric", format="geojson", traffic="approximated", optimize_stops="false"))
+    return interpretar(resp, criterio, pontos)
+
+
+def alternativas(chave, pontos, perfil):
     opcoes, falhas = [], []
     for criterio, nome in CRITERIOS.items():
         try:
-            resp = _requisicao(chave, "rota", dict(waypoints=locais, mode=perfil, type=criterio,
-                    lang="pt", units="metric", format="geojson", traffic="approximated", optimize_stops="false"))
-            caminho = interpretar(resp, criterio, pontos)
+            caminho = caminho_unico(chave, pontos, perfil, criterio)
         except Indisponivel as exc:
             falhas.append(f"{nome} · {exc}")
             if str(exc).startswith(("Limite", "Acesso")):

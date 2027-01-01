@@ -22,4 +22,4 @@ def identificacao():
             if arquivo.suffix not in {".png", ".woff2"}:
                 dados = dados.replace(b"\r\n", b"\n")
             codigo.update(sha256(dados).digest())
-    return "F03 · v1.3.9 · " + codigo.hexdigest()[:12]
+    return "F03 · v1.3.10 · " + codigo.hexdigest()[:12]

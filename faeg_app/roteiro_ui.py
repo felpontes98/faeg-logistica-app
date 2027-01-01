@@ -5,20 +5,27 @@ import streamlit as st
 from faeg_app import mapas, mapas_ui, roteiro
 
 
-def _contexto(grupos, base):
+def _contexto(grupos, base, ident):
+    """Mostrar apenas a saída do frete de referência até uma escolha explícita."""
+    if not grupos:
+        return None
     if len(grupos) == 1:
         return grupos[0]
-    st.info("Este ciclo tem roteiros separados por saída, motorista, veículo ou data. "
-            "Escolha um grupo de cada vez para não misturar os destinos.")
+    inicial = next((i for i, g in enumerate(grupos)
+                    if any(t.chave == f"c:{ident}" for t in g.tarefas)), None)
     opcoes = []
-    for n, g in enumerate(grupos, 1):
-        fretes = ", ".join(t.codigo for t in g.tarefas if t.chave.startswith("c:"))
-        opcoes.append(f"{n}. {g.titulo} · {fretes}")
-        st.text(opcoes[-1])
-        st.text(" → ".join(t.endereco or "Revisar endereço" for t in g.tarefas))
-    escolha = st.selectbox("Roteiro para o motorista", range(len(grupos)), index=None,
-                           format_func=opcoes.__getitem__, placeholder="Selecione a saída e os fretes",
-                           key=base + "_grupo")
+    for i, g in enumerate(grupos, 1):
+        trechos = g.titulo.split(" · ")
+        saida = trechos[0] if trechos[0].startswith("Saída ") else f"Grupo {i}"
+        if len(trechos) >= 4:
+            saida += f" · {trechos[1]}"
+        codigos = [t.codigo for t in g.tarefas if t.chave.startswith("c:")]
+        resumo = ", ".join(codigos) if len(codigos) < 4 else f"{len(codigos)} fretes"
+        opcoes.append(f"{saida} · {resumo}")
+    escolha = st.selectbox("Saída do ciclo", list(range(len(grupos))), index=inicial,
+                           format_func=opcoes.__getitem__, key=base + "_grupo",
+                           placeholder="Selecione a saída",
+                           help="Cada roteiro reúne uma saída, um motorista e um veículo.")
     return grupos[escolha] if escolha is not None else None
 
 
@@ -57,26 +64,6 @@ def _editar(grupo, tarefas, base):
         st.info("Ative o ajuste de ordem para posicionar os pontos dos trechos.")
         return []
     return tarefas
-
-
-def _mapa(pontos, marca):
-    if len(pontos) < 2:
-        return
-    if len(pontos) > mapas.LIMITE:
-        st.caption(f"Mapa interno limitado a {mapas.LIMITE} pontos. Use os links do Google Maps do roteiro.")
-        return
-    if not st.toggle("Conferir o traçado dentro da FAEG", key=marca + "_mapa"):
-        return
-    from streamlit.errors import StreamlitSecretNotFoundError
-    try:
-        chave = st.secrets.get("mapas", {}).get("geoapify", "")
-    except StreamlitSecretNotFoundError:
-        chave = ""
-    if not chave:
-        st.info("Mapa interno indisponível. Você pode abrir os pontos no Google Maps.")
-        return
-    nomes, ruas = zip(*pontos)
-    mapas_ui.mostrar_mapa(chave, marca, list(range(len(ruas))), list(ruas), nomes)
 
 
 def painel(ctx):

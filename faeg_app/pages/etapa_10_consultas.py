@@ -33,7 +33,7 @@ def render(ctx):
     todas_viagens, desp_detalhadas = carregar_todas_viagens_consulta()
 
     from faeg_app.roteiro_web import consultar, abrir
-    if st.toggle("Roteiro do motorista",key="modo_roteiro",help="Desative para voltar aos filtros e ao histórico."):
+    if st.toggle("Roteiro do motorista",key="modo_roteiro",help="Ao ativar ou trocar de roteiro, o Geoapify recebe os endereços e o perfil para traçar o mapa. Desative para voltar aos filtros."):
         consultar(todas_viagens)
         return
 
@@ -200,7 +200,8 @@ def render(ctx):
 
         if selecionada:
             st.button("Ver roteiro do motorista",icon=":material/route:",on_click=abrir,
-                      args=(vg_escolhida_abrir,),disabled=selecionada["status"]=="Cancelada")
+                      args=(vg_escolhida_abrir,),disabled=selecionada["status"]=="Cancelada",
+                      help="Traça o mapa das paradas salvas pelo Geoapify.")
 
         editando = ha_edicao(st.session_state)
         st.button("Usar como modelo", key="consulta_modelo", on_click=pedir_modelo,

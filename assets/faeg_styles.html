@@ -210,6 +210,29 @@
         min-height: 2.65rem;
     }
     [data-testid="stSidebar"] .stButton button[kind="primary"]:hover { background: #a42e0d; }
+    /* O popover tem estilo próprio no Streamlit. Manter a ação legível em repouso. */
+    [data-testid="stSidebar"] :is(.st-key-seletor_producao, .st-key-seletor_homologacao) button {
+        background: #e4f2fc !important;
+        border: 1px solid #b8d6ea !important;
+        color: #123750 !important;
+        min-height: 44px;
+        border-radius: .55rem;
+        font-weight: 650;
+    }
+    [data-testid="stSidebar"] :is(.st-key-seletor_producao, .st-key-seletor_homologacao) button :is(p,span,svg) {
+        color: inherit !important;
+    }
+    [data-testid="stSidebar"] :is(.st-key-seletor_producao, .st-key-seletor_homologacao) button p {
+        font-weight: 650;
+    }
+    [data-testid="stSidebar"] :is(.st-key-seletor_producao, .st-key-seletor_homologacao) button:is(:hover,[aria-expanded="true"]) {
+        background: #fff !important;
+        border-color: #fff !important;
+    }
+    [data-testid="stSidebar"] :is(.st-key-seletor_producao, .st-key-seletor_homologacao) button:focus-visible {
+        outline: 3px solid #ffac75 !important;
+        outline-offset: 3px;
+    }
     [data-testid="stSidebar"] .stButton button:focus-visible { outline: 2px solid #ffb08b; outline-offset: 2px; }
     [data-testid="stSidebar"] [data-testid="stExpander"] details { background: white; color: var(--ink); }
     [data-testid="stSidebar"] [data-testid="stExpander"] p { color: var(--ink); font-size: .765rem; }

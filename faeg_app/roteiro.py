@@ -41,6 +41,11 @@ def _endereco(local):
     dados = {k: getattr(local, k) for k in campos} if local else {}
     if not str(dados.get("endereco_completo") or "").strip() or not dados.get("cidade") or not dados.get("uf"):
         return ""
+    # Alguns cadastros antigos já trazem a UF no final do nome da cidade.
+    uf = str(dados["uf"]).strip()
+    cidade = str(dados["cidade"]).strip()
+    if re.fullmatch(r"[A-Za-z]{2}", uf):
+        dados["cidade"] = re.sub(rf"[\s,/-]+{uf}$", "", cidade, flags=re.I) or cidade
     return mapas.endereco(dados)
 
 

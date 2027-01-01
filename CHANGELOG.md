@@ -2,6 +2,12 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.3.10 — Mapa direto no roteiro e troca de ambiente legível
+
+- Ao abrir o roteiro, exibir o mapa e as paradas da saída do frete escolhido. Um seletor compacto permite mudar de saída sem listar os endereços das demais.
+- Perfil, pendências e edição ficam em Ajustar roteiro. Uma falha do mapa permite nova tentativa, mantendo disponíveis os links válidos do Google Maps.
+- Botão Trocar ambiente com contraste em repouso, foco e abertura. Sem alterações no banco ou no instalador Android.
+
 ## v1.3.9 — Roteiro do motorista e avisos internos
 
 - Frete salvo ou ciclo por saída, Google Maps e prévia do WhatsApp com compartilhamento manual.

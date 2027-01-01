@@ -6,11 +6,11 @@ Sistema web de gestão logística da FAEG para planejar viagens, acompanhar fret
 
 O acesso ao aplicativo é restrito a pessoas autorizadas. Após o controle do Streamlit, use **Entrar com o Google** com a conta liberada pela FAEG. No menu **Etapas**, confira a conta conectada e salve a ficha antes de sair. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
 
-## Roteiro e ambientes na v1.3.9
+## Roteiro e ambientes na v1.3.10
 
 O site e o [APK único](android/README.md) usam a mesma entrada. Selecione Oficial ou Testes. Para mudar, guarde o preenchimento na base atual e abra **Trocar ambiente**. Ao confirmar o descarte de campos não salvos, o sistema limpa a ficha e revalida o destino. A identificação amarela indica Testes. O login continua válido até a sessão expirar.
 
-Em **10. Consultas Gerais**, habilite **Roteiro do motorista** ou use o atalho na ficha salva da etapa 2. Escolha o frete ou ciclo e, se necessário, a saída. Revise paradas, partida, retornos, acessos e restrições do veículo. O Google Maps recebe endereços ao abrir os links e pode sugerir outro caminho. O mapa interno usa o Geoapify sob demanda. Trechos longos são encadeados. Confira a prévia antes de abrir o WhatsApp, escolher a conversa e enviar. Se o link for longo, copie o texto inteiro.
+Em **10. Consultas Gerais**, habilite **Roteiro do motorista** ou use o atalho na ficha salva da etapa 2. O sistema seleciona a saída do frete de referência. Para ver outra, use **Saída do ciclo**. Ao abrir o roteiro ou trocar a seleção, os endereços, coordenadas e o perfil são usados pelo Geoapify para exibir um mapa estimado. Confira o perfil inicial de caminhão leve em **Ajustar roteiro**. Para endereços digitados manualmente, use **Ver mapa**. Os mapas recentes ficam temporariamente na sessão, separados por ambiente. Revise paradas, partida, retornos, acessos e restrições do veículo. O Google Maps recebe endereços ao abrir os links e pode sugerir outro caminho. O mapa interno usa o Geoapify sob demanda. Trechos longos são encadeados. Confira a prévia antes de abrir o WhatsApp, escolher a conversa e enviar. Se o link for longo, copie o texto inteiro.
 
 Em **11. Cadastros Gerais**, as observações de motoristas, veículos, clientes, locais e fornecedores são opcionais. Os avisos aparecem no uso operacional e ficam fora do roteiro compartilhado e dos arquivos de cadastro. Use apenas informações pertinentes à operação.
 
@@ -26,7 +26,7 @@ O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa ret
 
 A revisão isolada exige um usuário de aplicação com permissões restritas para a V024. Confira o [guia de execução](docs/guia_execucao.md) antes da homologação. O painel separa o horário da leitura dos fretes do horário da consulta de protocolos. O bloco de cópia contém só os dez caracteres do protocolo.
 
-A v1.3.9 inclui mapas de trajetos nas etapas 2 e 10, com endereços revisados, caminhos alternativos, duração e distância por trecho. A consulta ao Geoapify depende de uma ação do operador e de configuração privada no servidor. Fichas, saídas, recebimentos, despesas, cancelamentos e relatórios usam o dia de Brasília (UTC−3). A data escolhida manualmente é preservada. Os instantes técnicos continuam registrados em UTC.
+A v1.3.10 inclui mapas de trajetos nas etapas 2 e 10, com endereços revisados, caminhos alternativos, duração e distância por trecho. A consulta ao Geoapify depende de uma ação do operador e de configuração privada no servidor. Fichas, saídas, recebimentos, despesas, cancelamentos e relatórios usam o dia de Brasília (UTC−3). A data escolhida manualmente é preservada. Os instantes técnicos continuam registrados em UTC.
 
 Se a conexão cair ao salvar, consulte o resultado na própria aba ou abra **Painel inicial → Minhas gravações** com a mesma conta. Confira a operação, o protocolo e o horário de Brasília. Use **Atualizar painel** para consultar de novo. A lista mostra as dez últimas operações manuais e as pendências da conta neste ambiente. Para localizar uma anterior, informe os dez caracteres em **Consultar protocolo**.
 
