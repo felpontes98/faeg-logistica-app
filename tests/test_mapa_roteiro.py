@@ -2,7 +2,6 @@
 from io import BytesIO
 from types import SimpleNamespace
 
-import pytest
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
@@ -40,7 +39,7 @@ def test_uma_rota_enderecos_repetidos_uma_busca(monkeypatch):
     chamadas = []
     def buscar(chave, rua):
         chamadas.append(rua)
-        return [mapas.Ponto(rua, -23.0, -45.1 if rua == b else -46.2, "street")]
+        return [mapas.Ponto(rua, -23.0, -45.1 if rua == b else -46.2, "street", "Alfa", "SP")]
     def caminho(chave, pontos, perfil):
         chamadas.append((len(pontos), perfil))
         return mapas.Caminho("balanced", 12, 31, (), ())
@@ -98,3 +97,37 @@ if st.toggle("Roteiro do motorista"):
     app.session_state["_periodo_faeg"]="homologacao"
     app.checkbox[0].uncheck().run()
     assert len(chamadas)==4
+
+
+def test_ponto_sem_municipio_nao_substitui_o_local():
+    assert not mr._candidatos([_ponto(cidade="")], "Rodovia Azul, s/n - Zona Rural, Alfa, SP")
+
+
+def test_resumo_longo_preserva_curvas_e_extremos():
+    curva = tuple((i/10000., 2.0 if i == 1207 else 0.) for i in range(3494))
+    traco = mapas._linha_mapa(curva)
+    assert 3 <= len(traco) <= 180
+    assert traco[0] == curva[0] and traco[-1] == curva[-1] and curva[1207] in traco
+    assert sorted(traco) == list(traco)
+    assert mapas._linha_mapa(curva[:50]) == curva[:50]
+
+
+def test_imagem_preserva_todas_paradas_e_volta_sem_mudar_rota(monkeypatch):
+    a = mapas.Ponto("Base", -23., -46., "building")
+    b = mapas.Ponto("Outra", -23., -45., "building")
+    ida = tuple((-46.+i/2000, -23.+(i%10)/10000) for i in range(2001))
+    volta = ida[::-1]
+    via = mapas.Caminho("balanced", 215., 225, (), (ida,volta))
+    def conferir(chave, servico, params, corpo):
+        assert servico == "mapa"
+        assert len(corpo["markers"]) == 3
+        assert len(corpo["geometries"]) == 2
+        for trecho, bruto in zip(corpo["geometries"],(ida,volta)):
+            pontos = trecho["value"]
+            assert len(pontos) <= 180
+            for i in (0,-1):
+                assert (pontos[i]["lon"], pontos[i]["lat"]) == bruto[i]
+        return b"png"
+    monkeypatch.setattr(mapas,"_requisicao",conferir)
+    assert mapas.imagem("teste",via,[a,b,a]) == b"png"
+    assert via.km == 215. and via.minutos == 225 and via.linhas == (ida,volta)

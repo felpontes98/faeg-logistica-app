@@ -1,6 +1,7 @@
 """Consulta explícita ao Geoapify. Não persiste endereços, chaves ou resultados."""
 from dataclasses import dataclass
 from io import BytesIO
+import heapq
 import json
 import math
 import re
@@ -213,10 +214,44 @@ def alternativas(chave, pontos, perfil):
     return opcoes, falhas
 
 
+def _linha_mapa(linha, limite=180):
+    """Reduzir só o desenho, preservando extremos e curvas de maior desvio."""
+    if len(linha) <= limite:
+        return linha
+    escala = math.cos(math.radians(linha[0][1]))
+    fila = []
+
+    def dividir(inicio, fim):
+        if fim <= inicio + 1:
+            return
+        x, y = linha[inicio]
+        dx, dy = (linha[fim][0] - x) * escala, linha[fim][1] - y
+        comprimento = dx*dx + dy*dy
+        maior = 0.
+        indice = None
+        for i in range(inicio + 1, fim):
+            a, b = (linha[i][0] - x) * escala, linha[i][1] - y
+            t = min(1., max(0., (a*dx + b*dy) / comprimento)) if comprimento else 0.
+            erro = (a-t*dx)**2 + (b-t*dy)**2
+            if erro > maior:
+                maior, indice = erro, i
+        if indice is not None:
+            heapq.heappush(fila, (-maior, indice, inicio, fim))
+
+    escolhidos = [0, len(linha)-1]
+    dividir(*escolhidos)
+    while fila and len(escolhidos) < limite:
+        _, i, inicio, fim = heapq.heappop(fila)
+        escolhidos.append(i)
+        dividir(inicio, i)
+        dividir(i, fim)
+    return tuple(linha[i] for i in sorted(escolhidos))
+
+
 def imagem(chave, caminho, pontos):
     marcas = [dict(type="circle", text=str(i), size=36, contentsize=21, lat=p.lat, lon=p.lon,
                    color="#eb591e" if i == len(pontos) else "#123d60") for i, p in enumerate(pontos, 1)]
-    linhas = [dict(type="polyline", value=[dict(lon=x, lat=y) for x, y in linha],
+    linhas = [dict(type="polyline", value=[dict(lon=x, lat=y) for x, y in _linha_mapa(linha)],
                    linecolor="#1168b4", linewidth=6, lineopacity=.92) for linha in caminho.linhas]
     corpo = dict(style="osm-bright", width=960, height=560, format="png", geometries=linhas, markers=marcas)
     return _requisicao(chave, "mapa", {}, corpo)

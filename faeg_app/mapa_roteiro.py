@@ -32,7 +32,8 @@ def _candidatos(opcoes, rua):
         cidade, uf = campos[-2:]
         opcoes = [p for p in opcoes if
                   (not p.uf or p.uf.upper().split("-")[-1] == uf.upper())
-                  and (not p.cidade or _normalizar(p.cidade) == _normalizar(cidade))]
+                  and _normalizar(p.cidade) == _normalizar(cidade)]
+        opcoes.sort(key=lambda ponto: not ponto.uf)
     opcoes = [p for p in opcoes if p.tipo in ("building", "street", "amenity")]
     numero_rua = re.search(r",\s*(\d{1,6})(?:\s|,|$)", rua)
     if numero_rua:
