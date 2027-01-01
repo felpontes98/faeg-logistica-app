@@ -466,6 +466,7 @@ def carregar_listas_base(ambiente):
         motoristas = [
             {
                 "id_motorista": m.id_motorista,
+                "observacao_interna": m.observacao_interna,
                 "nome_completo": m.nome_completo,
                 "cpf": m.cpf,
                 "telefone_contato": m.telefone_contato,
@@ -479,6 +480,7 @@ def carregar_listas_base(ambiente):
         veiculos = [
             {
                 "id_veiculo": v.id_veiculo,
+                "observacao_interna": v.observacao_interna,
                 "descricao_marca": v.descricao_marca,
                 "placa": v.placa,
                 "tipo_veiculo": v.tipo_veiculo,
@@ -492,6 +494,7 @@ def carregar_listas_base(ambiente):
         clientes = [
             {
                 "id_cliente": c.id_cliente,
+                "observacao_interna": c.observacao_interna,
                 "razao_social": c.razao_social,
                 "nome_fantasia": c.nome_fantasia,
                 "cnpj_cpf": c.cnpj_cpf,
@@ -507,10 +510,11 @@ def carregar_listas_base(ambiente):
             }
             for c in session.query(Cliente).order_by(Cliente.razao_social).all()
         ]
-        locais = [_dados_local(l) for l in session.query(Local).order_by(Local.nome_local).all()]
+        locais = [dict(_dados_local(l), observacao_interna=l.observacao_interna) for l in session.query(Local).order_by(Local.nome_local).all()]
         fornecedores = [
             {
                 "id_fornecedor": f.id_fornecedor,
+                "observacao_interna": f.observacao_interna,
                 "razao_social": f.razao_social,
                 "nome_fantasia": f.nome_fantasia,
                 "cnpj": f.cnpj,

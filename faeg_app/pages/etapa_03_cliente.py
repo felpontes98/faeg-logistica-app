@@ -1,5 +1,6 @@
 """Etapa 3 — Dados do cliente contratante do Sistema Web FAEG."""
 import streamlit as st
+from faeg_app.observacoes import aviso
 from faeg_app import formatacao as fmt
 
 from faeg_app.core import (
@@ -43,6 +44,7 @@ def render(ctx):
     from faeg_app.conferencia_ui import contratante
     contratante(ctx, cli_sel)
     cli_obj = next((c for c in clientes_db if c["id_cliente"] == cli_sel), None)
+    aviso(cli_obj, "Cliente")
 
     # Mesmo desenho das Etapas 5 e 6: cada dado cadastral em seu campo.
     ce1, ce2, ce3, ce4 = st.columns([0.9, 2.3, 1.3, 0.55])

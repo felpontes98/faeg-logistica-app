@@ -189,16 +189,19 @@ def render_percurso(ctx):
             if mot_default:
                 st.warning(f"Motorista anterior #{mot_default} indisponível. Confira a saída.")
             mot_default = None
+        from faeg_app.observacoes import selecionado
+        a,b = st.columns(2)
+        vid = a.selectbox("VEÍCULO *", veic_ids, key=prefix + "_veiculo",
+            index=veic_ids.index(veic_default) if veic_default in veic_ids else None,
+            placeholder="Selecione a placa da saída",
+            format_func=lambda v: next((f'{fmt.placa(x["placa"])} — {x["descricao_marca"]}' for x in ctx.veiculos_db if x["id_veiculo"] == v), str(v)))
+        mid = b.selectbox("MOTORISTA", mot_ids, key=prefix + "_motorista", index=mot_ids.index(mot_default),
+            format_func=lambda m: next((x["nome_completo"] for x in ctx.motoristas_db if x["id_motorista"] == m), "Não informado") if m else "Não informado")
+        selecionado(ctx.veiculos_db, "id_veiculo", vid, "Veículo")
+        selecionado(ctx.motoristas_db, "id_motorista", mid, "Motorista")
         with st.form(prefix, enter_to_submit=False):
             descricao = st.text_input("FINALIDADE DA SAÍDA *", value=entry["descricao"] if entry else "",
                                       placeholder="Ex.: Coletas preparatórias / Complementação / Entregas e retorno")
-            a,b = st.columns(2)
-            vid = a.selectbox("VEÍCULO *", veic_ids,
-                index=veic_ids.index(veic_default) if veic_default in veic_ids else None,
-                placeholder="Selecione a placa da saída",
-                format_func=lambda v: next((f'{fmt.placa(x["placa"])} — {x["descricao_marca"]}' for x in ctx.veiculos_db if x["id_veiculo"] == v), str(v)))
-            mid = b.selectbox("MOTORISTA", mot_ids, index=mot_ids.index(mot_default),
-                format_func=lambda m: next((x["nome_completo"] for x in ctx.motoristas_db if x["id_motorista"] == m), "Não informado") if m else "Não informado")
             d1,d2 = st.columns(2)
             data_inicio = d1.date_input("DATA DE SAÍDA DA BASE", value=entry["data_inicio"] if entry and entry.get("data_inicio") else get_campo("data_op", hoje_local()), format="DD/MM/YYYY")
             data_fim = d2.date_input("DATA DE CHEGADA À BASE", value=entry["data_fim"] if entry else None, format="DD/MM/YYYY")

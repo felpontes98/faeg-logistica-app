@@ -16,7 +16,9 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-O ambiente de validação desta revisão usou Python 3.14, PostgreSQL 18, Streamlit 1.67.0, SQLAlchemy 2.1.8 e psycopg 3.3.9. Prepare o banco de desenvolvimento com as 23 tabelas e as migrações da [V018](V018_plano.md) à [V024](V024_registros_gravacao.sql) antes de iniciar. A abertura confere metadados. Uma base vazia precisa de estrutura prévia.
+O ambiente de validação desta revisão usou Python 3.14, PostgreSQL 18, Streamlit 1.67.0, SQLAlchemy 2.1.8 e psycopg 3.3.9. Prepare o banco de desenvolvimento com as 23 tabelas e as migrações da [V018](V018_plano.md) à [V025](V025_observacoes.sql) antes de iniciar. A abertura confere metadados. Uma base vazia precisa de estrutura prévia.
+
+Após a V024, aplique a [V025](V025_observacoes.sql) em cada base após restaurar e conferir o backup. Ela acrescenta cinco colunas opcionais de até 1.000 caracteres. Confira SELECT, INSERT e UPDATE para o perfil próprio de cada ambiente. Uma reversão do aplicativo pode manter as colunas e as respectivas notas.
 
 Na cópia isolada v1.3.8, use uma base descartável. Partindo da V019, confira em ordem [V020](V020_controles_financeiros.sql), [V021](V021_recebimento_conjunto.sql), [V022](V022_conferencia_operacional.sql), [V023](V023_copias_preenchimento.sql) e [V024](V024_registros_gravacao.sql). A V024 acrescenta uma tabela com chave textual e índice por titular. O inventário esperado é de 23 tabelas e 18 sequências. Na abertura, o app confere a estrutura e, no PostgreSQL, as permissões efetivas para os protocolos. Não aplicar ao ambiente oficial durante a preparação da virada. Uma implantação futura requer autorização, backup validado e revisão do inventário de tabelas.
 

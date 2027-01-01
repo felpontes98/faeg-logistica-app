@@ -112,3 +112,29 @@ def test_consultas_da_interface_nao_usam_fabrica_global():
                 assert "from database.connection import SessionLocal" not in codigo
                 assert "from database.connection import engine" not in codigo
                 assert "@st.cache_data" not in codigo
+
+
+@pytest.mark.parametrize("origem,destino", [(a.TESTE,a.OFICIAL),(a.OFICIAL,a.TESTE)])
+def test_troca_preserva_apenas_identidade_e_destino(origem, destino):
+    estado = dict(_periodo_faeg=origem, _duplo_faeg=True, _conta_faeg="teste",
+                  _liberacao_faeg="token anterior", form_data={"cli_id":31},
+                  viagem_ativa_id=1, _mapas_consulta={"id": 10}, comprovante=b"x")
+    params = {"ambiente":"teste"} if origem == a.TESTE else {}
+    a._trocar(estado, params, origem)
+    assert estado == dict(_periodo_faeg=destino, _duplo_faeg=True, _conta_faeg="teste")
+    assert params == ({"ambiente":"teste"} if destino == a.TESTE else {})
+    with pytest.raises(ValueError):
+        a._trocar(estado, params, origem)
+
+
+@pytest.mark.parametrize("bloqueio", [
+    dict(_gravacao_pendente={"codigo":"123"}), dict(_troca_pendente=(1,2)),
+    dict(_duplo_faeg=False), dict(_conta_faeg=None), dict(_periodo_faeg=a.OFICIAL)])
+def test_sem_troca_quando_pendente_ou_invalida(bloqueio):
+    estado = dict(_periodo_faeg=a.TESTE, _duplo_faeg=True, _conta_faeg="teste")
+    estado.update(bloqueio)
+    antes = estado.copy()
+    params = {"ambiente":"teste"}
+    with pytest.raises(ValueError):
+        a._trocar(estado,params,a.TESTE)
+    assert estado==antes and params=={"ambiente":"teste"}

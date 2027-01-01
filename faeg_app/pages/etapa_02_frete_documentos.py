@@ -26,6 +26,11 @@ def render(ctx):
         unsafe_allow_html=True,
     )
 
+    from faeg_app.roteiro_web import abrir
+    if ctx.viagem_sel_id:
+        st.button("Ver roteiro do motorista",icon=":material/route:",on_click=abrir,args=(ctx.viagem_sel_id,),
+                  help="Abre o frete salvo em Consultas Gerais. Alterações ainda não salvas ficam fora do roteiro.")
+
     f1, f2, f3, f4 = st.columns([1.1, 1.3, 1.6, 1.6])
     with f1:
         st.text_input(
@@ -105,9 +110,7 @@ def render(ctx):
     painel_peso()
     from faeg_app.conferencia_ui import frota
     frota(ctx)
-    from faeg_app.mapas_ui import painel as mapa
-    mapa(ctx)
-    from faeg_app.simulador_ui import painel
+    from faeg_app.roteiro_ui import painel
     painel(ctx)
 
     st.markdown('<div class="sec-subtitle">Documentos Fiscais</div>', unsafe_allow_html=True)

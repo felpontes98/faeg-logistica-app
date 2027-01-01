@@ -82,7 +82,7 @@ def render(ctx):
         key=prefixo + "modo", label_visibility="collapsed", width="stretch",
     )
     if modo == "Receber vários fretes":
-        conjunto_ui.painel(SessionLocal, prefixo)
+        conjunto_ui.painel(SessionLocal, prefixo, ctx.clientes_db)
         return
 
     from faeg_app.simulador_ui import referencia

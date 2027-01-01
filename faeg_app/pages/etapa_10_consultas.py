@@ -32,6 +32,11 @@ def render(ctx):
     confirmar_troca()
     todas_viagens, desp_detalhadas = carregar_todas_viagens_consulta()
 
+    from faeg_app.roteiro_web import consultar, abrir
+    if st.toggle("Roteiro do motorista",key="modo_roteiro",help="Desative para voltar aos filtros e ao histórico."):
+        consultar(todas_viagens)
+        return
+
     f1, f2, f3, f4 = st.columns([2.6, 1.3, 1.3, 1.4])
     with f1:
         termo_busca = st.text_input(
@@ -194,8 +199,8 @@ def render(ctx):
                    "A base completa fica na exportação separada da etapa 9.")
 
         if selecionada:
-            from faeg_app.mapas_ui import painel as mapa
-            mapa(ctx, vg_escolhida_abrir)
+            st.button("Ver roteiro do motorista",icon=":material/route:",on_click=abrir,
+                      args=(vg_escolhida_abrir,),disabled=selecionada["status"]=="Cancelada")
 
         editando = ha_edicao(st.session_state)
         st.button("Usar como modelo", key="consulta_modelo", on_click=pedir_modelo,

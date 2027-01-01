@@ -48,6 +48,9 @@ def render_sidebar(ctx):
             else:
                 tag_modo_sidebar, cod_ativo_sidebar = "Painel inicial", ""
 
+        consulta = st.session_state.get("menu_operacional_radio") == "10. Consultas Gerais"
+        if consulta:
+            tag_modo_sidebar, cod_ativo_sidebar = "Consulta de fretes", ""
         st.markdown(
             f"""
         <div class="sidebar-active-trip-card">
@@ -61,7 +64,7 @@ def render_sidebar(ctx):
         if st.session_state.get("menu_operacional_radio"):
             st.button("Painel inicial", key="inicio_faeg", width="stretch",
                       on_click=_mudar_aba_callback, args=(None,))
-        if viagem_sel_id != 0:
+        if viagem_sel_id != 0 and not consulta:
             st.button(
                 "＋ Iniciar nova viagem",
                 type="secondary",
@@ -97,6 +100,11 @@ def render_sidebar(ctx):
             confirmar_troca()
         if aba_ativa != MENU_ITENS[8]:
             st.session_state.pop("_abrir_agenda", None)
+        if aba_ativa == MENU_ITENS[9]:
+            from faeg_app.versao import identificacao
+            st.caption("A consulta não altera o frete. Para gravar, abra a ficha em edição.")
+            st.caption(identificacao())
+            return aba_ativa, prox_cod_sidebar, MENU_ITENS
         from faeg_app.recuperacao_ui import preferencias
         preferencias()
         if not aba_ativa:

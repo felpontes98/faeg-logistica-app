@@ -4,6 +4,7 @@ from faeg_app.horario import hoje_local
 from uuid import uuid4
 
 import streamlit as st
+from faeg_app.observacoes import selecionado
 
 from database.conferencia_duplicidades import COMBUSTIVEIS, procurar_semelhancas_cruzadas
 from faeg_app.ambientes import sessao as SessionLocal
@@ -189,6 +190,8 @@ def render_formulario_despesa(ctx, ciclos, veiculos):
             st.caption("O custo entra uma vez no resultado do ciclo.")
     versao = st.session_state.get("versao_campos_despesa", 0)
     dados = _campos(padrao, prefixo, versao, ctx.fornecedores_db, veiculos, veiculo_fixo)
+    selecionado(ctx.fornecedores_db, "id_fornecedor", dados["id_fornecedor"], "Fornecedor")
+    selecionado(ctx.veiculos_db, "id_veiculo", dados["id_veiculo_abast"] or veiculo_fixo, "Veículo")
     if (tipo == "Veículo" and titular not in veiculos) or (
         dados["tipo_despesa"] in COMBUSTIVEIS and dados["id_veiculo_abast"] not in veiculos
     ):

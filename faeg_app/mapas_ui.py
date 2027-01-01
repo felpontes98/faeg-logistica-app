@@ -142,7 +142,11 @@ def _consulta(chave, form, dados, origem):
     if len(set(textos)) < 2:
         st.info("Informe ao menos dois endereços diferentes. Você também pode vincular os locais nas etapas 5 e 6.")
         return
-    consulta = _id(prefixo, ordem, textos)
+    mostrar_mapa(chave, prefixo, ordem, textos, nomes, voltar)
+
+
+def mostrar_mapa(chave, prefixo, ordem, textos, nomes, voltar=False):
+    consulta = _id(prefixo, ordem, textos, voltar)
     guardado = st.session_state.get("_mapas_consulta", {})
     if guardado.get("chave") != consulta:
         guardado = {}
@@ -203,10 +207,11 @@ def _consulta(chave, form, dados, origem):
         _resultado(chave, resultado, pontos, nomes, marca)
 
 
-def painel(ctx, ident=None):
+def painel(ctx, ident=None, *, integrado=False):
+    from contextlib import nullcontext
     origem = "consulta" if ident is not None else "ficha"
-    with st.expander("Mapa e alternativas de trajeto", icon=":material/map:"):
-        if not st.toggle("Planejar no mapa", key=f"geo_ativar_{origem}"):
+    with nullcontext() if integrado else st.expander("Mapa e alternativas de trajeto", icon=":material/map:"):
+        if not integrado and not st.toggle("Planejar no mapa", key=f"geo_ativar_{origem}"):
             st.caption("Confira caminhos, distâncias e tempo de direção a partir dos locais do frete.")
             return
         from streamlit.errors import StreamlitSecretNotFoundError

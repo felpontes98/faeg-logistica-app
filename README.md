@@ -6,6 +6,14 @@ Sistema web de gestão logística da FAEG para planejar viagens, acompanhar fret
 
 O acesso ao aplicativo é restrito a pessoas autorizadas. Após o controle do Streamlit, use **Entrar com o Google** com a conta liberada pela FAEG. No menu **Etapas**, confira a conta conectada e salve a ficha antes de sair. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
 
+## Roteiro e ambientes na v1.3.9
+
+O site e o [APK único](android/README.md) usam a mesma entrada. Selecione Oficial ou Testes. Para mudar, guarde o preenchimento na base atual e abra **Trocar ambiente**. Ao confirmar o descarte de campos não salvos, o sistema limpa a ficha e revalida o destino. A identificação amarela indica Testes. O login continua válido até a sessão expirar.
+
+Em **10. Consultas Gerais**, habilite **Roteiro do motorista** ou use o atalho na ficha salva da etapa 2. Escolha o frete ou ciclo e, se necessário, a saída. Revise paradas, partida, retornos, acessos e restrições do veículo. O Google Maps recebe endereços ao abrir os links e pode sugerir outro caminho. O mapa interno usa o Geoapify sob demanda. Trechos longos são encadeados. Confira a prévia antes de abrir o WhatsApp, escolher a conversa e enviar. Se o link for longo, copie o texto inteiro.
+
+Em **11. Cadastros Gerais**, as observações de motoristas, veículos, clientes, locais e fornecedores são opcionais. Os avisos aparecem no uso operacional e ficam fora do roteiro compartilhado e dos arquivos de cadastro. Use apenas informações pertinentes à operação.
+
 Para executar ou implantar esta versão, [configure a entrada pelo Google](docs/acesso_google.md) no ambiente de destino. Sem essa configuração o acesso às fichas permanece bloqueado.
 
 ## Uso pelo celular
@@ -18,7 +26,7 @@ O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa ret
 
 A revisão isolada exige um usuário de aplicação com permissões restritas para a V024. Confira o [guia de execução](docs/guia_execucao.md) antes da homologação. O painel separa o horário da leitura dos fretes do horário da consulta de protocolos. O bloco de cópia contém só os dez caracteres do protocolo.
 
-A v1.3.8 inclui mapas de trajetos nas etapas 2 e 10, com endereços revisados, caminhos alternativos, duração e distância por trecho. A consulta ao Geoapify depende de uma ação do operador e de configuração privada no servidor. Fichas, saídas, recebimentos, despesas, cancelamentos e relatórios usam o dia de Brasília (UTC−3). A data escolhida manualmente é preservada. Os instantes técnicos continuam registrados em UTC.
+A v1.3.9 inclui mapas de trajetos nas etapas 2 e 10, com endereços revisados, caminhos alternativos, duração e distância por trecho. A consulta ao Geoapify depende de uma ação do operador e de configuração privada no servidor. Fichas, saídas, recebimentos, despesas, cancelamentos e relatórios usam o dia de Brasília (UTC−3). A data escolhida manualmente é preservada. Os instantes técnicos continuam registrados em UTC.
 
 Se a conexão cair ao salvar, consulte o resultado na própria aba ou abra **Painel inicial → Minhas gravações** com a mesma conta. Confira a operação, o protocolo e o horário de Brasília. Use **Atualizar painel** para consultar de novo. A lista mostra as dez últimas operações manuais e as pendências da conta neste ambiente. Para localizar uma anterior, informe os dez caracteres em **Consultar protocolo**.
 
@@ -85,7 +93,7 @@ A aplicação possui 11 módulos de interface em [`faeg_app/pages/`](faeg_app/pa
 
 ## Instalação local
 
-Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 23 tabelas e conferir as migrações da [V018](docs/V018_plano.md) à [V024](docs/V024_registros_gravacao.sql). A aplicação interrompe o carregamento se a estrutura for incompatível.
+Use Python 3.11 ou superior e uma base PostgreSQL de desenvolvimento. Antes da primeira execução, siga o [guia de execução](docs/guia_execucao.md) para preparar as 23 tabelas e conferir as migrações da [V018](docs/V018_plano.md) à [V025](docs/V025_observacoes.sql). A aplicação interrompe o carregamento se a estrutura for incompatível.
 
 No Windows, abra o PowerShell na raiz do projeto.
 

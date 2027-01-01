@@ -43,7 +43,7 @@ def escolher(provedor):
     with escolha_inicial.container(border=True):
         st.image("assets/logo_faeg.png", width=140)
         st.subheader("Onde você quer entrar?")
-        st.write("Escolha o ambiente desta aba. Para usar os dois, abra outra aba.")
+        st.write("Escolha o ambiente. Você pode trocar pelo menu lateral sem sair da conta.")
         real, teste = st.columns(2)
         with real:
             st.markdown("**Operação oficial**")
@@ -155,3 +155,45 @@ def identificar():
         st.sidebar.warning("TESTES · Base separada")
     else:
         st.sidebar.caption("OFICIAL · Operações reais")
+
+
+def _trocar(estado, parametros, origem):
+    from faeg_app.gravacao import PENDENTE
+
+    if (not estado.get("_duplo_faeg") or not estado.get("_conta_faeg")
+            or origem not in (OFICIAL, TESTE) or origem != estado.get("_periodo_faeg")
+            or estado.get(PENDENTE) or estado.get("_troca_pendente")):
+        raise ValueError("Conclua a operação atual e confira o ambiente antes de trocar.")
+    destino = TESTE if origem == OFICIAL else OFICIAL
+    conta = estado["_conta_faeg"]
+    if destino == TESTE:
+        parametros["ambiente"] = "teste"
+    elif "ambiente" in parametros:
+        del parametros["ambiente"]
+    # Não transportar autorizações, protocolos, formulários, arquivos ou escolhas.
+    # O próximo ciclo valida novamente a conta, a conexão e o perfil do destino.
+    estado.clear()
+    estado.update(_conta_faeg=conta, _periodo_faeg=destino, _duplo_faeg=True)
+
+
+def controle_troca():
+    estado = st.session_state
+    if not estado.get("_duplo_faeg"):
+        return
+    origem = estado["_periodo_faeg"]
+    real = origem == TESTE
+    destino = "oficial" if real else "de testes"
+    with st.sidebar.popover("Trocar ambiente", icon=":material/swap_horiz:",
+                            key=f"seletor_{origem}", width="stretch"):
+        st.markdown(f"**Ir para o ambiente {destino}?**")
+        if real:
+            st.warning("No oficial, os lançamentos são reais.")
+        st.write("Salve ou guarde seu rascunho antes de trocar. Feche esta caixa para continuar aqui.")
+        if st.checkbox("Posso descartar o que não salvei", key=f"troca_confirma_{origem}"):
+            if st.button(f"Ir para o ambiente {destino}", key=f"troca_ir_{origem}", width="stretch"):
+                try:
+                    _trocar(estado, st.query_params, origem)
+                except ValueError as erro:
+                    st.warning(str(erro))
+                else:
+                    st.rerun()

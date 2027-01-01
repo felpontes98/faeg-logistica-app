@@ -319,7 +319,7 @@ from types import SimpleNamespace
 from faeg_app.core import carregar_estado_viagem
 from faeg_app.pages.etapa_04_negociacao_recebimentos import render
 carregar_estado_viagem(1, [])
-render(SimpleNamespace(viagem_sel_id=1, menu_itens=list(range(11))))
+render(SimpleNamespace(viagem_sel_id=1, menu_itens=list(range(11)), clientes_db=[]))
 """)
     app.run(timeout=12)
     assert not app.exception

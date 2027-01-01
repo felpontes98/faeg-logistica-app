@@ -56,10 +56,14 @@ def revisar(textos):
     if not 2 <= len(textos) <= LIMITE:
         raise ValueError(f"Selecione de 2 a {LIMITE} pontos por consulta.")
     for i, t in enumerate(textos, 1):
-        if not isinstance(t, str) or not 4 <= len(t.strip()) <= 240:
-            raise ValueError(f"Complete ou reduza o endereço do ponto {i}.")
-        if re.search(r"@|https?://|[\r\n]|(?:\d[ .()/+-]*){10}|\b(?:cpf|cnpj|telefone|celular|contato|whatsapp|pix|falar com)\b", t, re.I):
-            raise ValueError(f"Deixe apenas o endereço no ponto {i}. Remova contatos e documentos.")
+        revisar_endereco(t, i)
+
+
+def revisar_endereco(t, i):
+    if not isinstance(t, str) or not 4 <= len(t.strip()) <= 240:
+        raise ValueError(f"Complete ou reduza o endereço do ponto {i}.")
+    if re.search(r"@|https?://|[\r\n]|(?:\d[ .()/+-]*){10}|\b(?:cpf|cnpj|telefone|celular|contato|whatsapp|pix|falar com)\b", t, re.I):
+        raise ValueError(f"Deixe apenas o endereço no ponto {i}. Remova contatos e documentos.")
 
 
 def ordenar(fretes, ordem):

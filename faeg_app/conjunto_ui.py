@@ -80,7 +80,7 @@ def historico(abrir, viagem, recebimentos):
             _detalhe(abrir, numero, viagem, permitir_cancelar=True)
 
 
-def painel(abrir, prefixo):
+def painel(abrir, prefixo, clientes=()):
     estado = st.session_state
     chave = f"{prefixo}grupo_{estado.get('_conjunto_n', 0)}_"
     sucesso = estado.get("_conjunto_ultimo")
@@ -107,6 +107,8 @@ def painel(abrir, prefixo):
         cliente = st.selectbox("Contratante", ids, format_func=lambda i: f"{nomes[i]} · #{i}",
                                index=ids.index(atual) if atual in nomes else 0,
                                key=chave+"cliente", on_change=_trocar_cliente)
+        from faeg_app.observacoes import selecionado
+        selecionado(clientes, "id_cliente", cliente, "Contratante")
         k = chave + str(cliente) + "_" + str(estado.get("_conjunto_cliente", 0)) + "_"
         a, b, c = st.columns(3)
         total = centavos(a.number_input("Total recebido (R$)", min_value=0.01, max_value=9999999999.99,

@@ -30,6 +30,7 @@ def _conferir_colunas(inspetor, tabelas):
         for chave, esperado, tamanho in (("data_operacao", Date, None),
                                          ("referencia_cadastral", JSON, None),
                                          ("justificativa_semelhanca", VARCHAR, 200),
+                                         ("observacao_interna", VARCHAR, 1000),
                                          ("referencia_comprovante", VARCHAR, 120)):
             if chave in tabela.columns:
                 coluna = campos[chave]

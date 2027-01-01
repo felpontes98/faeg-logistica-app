@@ -1,8 +1,7 @@
 """Gera e verifica um APK de distribuição com JDK 17 e Android SDK 36."""
 import os
-import argparse
-from pathlib import Path
 import shutil
+from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -24,36 +23,7 @@ def executar(*args, segredo=False, projeto=ROOT):
     subprocess.run([str(x) for x in args], check=True, env=env, cwd=projeto)
 
 
-def preparar_teste(pasta):
-    """Cria fontes descartáveis com identidade e destino exclusivos do teste."""
-    for parte in ("src", "res"):
-        shutil.copytree(ROOT / parte, pasta / parte)
-    shutil.copyfile(ROOT / "AndroidManifest.xml", pasta / "AndroidManifest.xml")
-
-    def trocar(caminho, antes, depois):
-        texto = caminho.read_text(encoding="utf-8")
-        if texto.count(antes) != 1:
-            raise ValueError("Revise os dados do instalador de teste.")
-        caminho.write_text(texto.replace(antes, depois), encoding="utf-8", newline="\n")
-
-    pacote = "io.github.felpontes98.faeglogistica"
-    tela = next((pasta / "src").rglob("MainActivity.java"))
-    trocar(tela, "package " + pacote + ";", "package " + pacote + ".teste;")
-    trocar(tela, "https://faegsolucoes.streamlit.app/", "https://faegsolucoes.streamlit.app/?ambiente=teste")
-    subpasta = tela.parent / "teste"
-    subpasta.mkdir()
-    tela.rename(subpasta / tela.name)
-    trocar(pasta / "AndroidManifest.xml", f'"{pacote}"', f'"{pacote}.teste"')
-    trocar(pasta / "AndroidManifest.xml", 'versionName="1.3.8"', 'versionName="1.3.8-teste"')
-    recursos = pasta / "res/values/recursos.xml"
-    trocar(recursos, "FAEG Logística", "FAEG Testes")
-    trocar(recursos, "#0D263C", "#FFCD52")
-    trocar(pasta / "res/drawable/faeg.xml", "#FF5828", "#102A40")
-    trocar(pasta / "res/drawable/faeg.xml", "</vector>",
-           '    <path android:fillColor="#102A40" android:pathData="M60,58h19v5h-7v15h-5v-15h-7Z"/>\n</vector>')
-
-
-def compilar(teste=False):
+def compilar():
     jdk = configurar("JAVA_HOME") / "bin"
     sdk = Path(os.environ.get("ANDROID_HOME", ""))
     ferramentas = configurar("FAEG_ANDROID_TOOLS", sdk / "build-tools/36.0.0")
@@ -66,14 +36,12 @@ def compilar(teste=False):
     java = jdk / ("java" + ext)
     aapt = ferramentas / ("aapt2" + ext)
     assinar = ferramentas / "lib/apksigner.jar"
-    destino = ROOT / "build" / ("FAEG-Testes.apk" if teste else "FAEG-Logistica.apk")
+    destino = ROOT / "build" / "FAEG-Logistica.apk"
     destino.parent.mkdir(exist_ok=True)
 
     with TemporaryDirectory(prefix="faeg-apk-") as pasta:
         tmp = Path(pasta)
-        projeto = tmp if teste else ROOT
-        if teste:
-            preparar_teste(projeto)
+        projeto = ROOT
         classes, dex, gerado = tmp / "classes", tmp / "dex", tmp / "gerado"
         for diretorio in (classes, dex, gerado):
             diretorio.mkdir()
@@ -102,6 +70,4 @@ def compilar(teste=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--teste", action="store_true")
-    compilar(parser.parse_args().teste)
+    compilar()

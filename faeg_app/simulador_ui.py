@@ -285,9 +285,10 @@ def preparar_km(ctx, prefixo, veiculo, motorista, inicio, disponivel):
     return plano
 
 
-def painel(ctx):
-    with st.expander("Simular rota · distância, prazo e custo", expanded=False):
-        if not st.toggle("Simular rota", key="w_ativar_simulador"):
+def painel(ctx, *, integrado=False):
+    from contextlib import nullcontext
+    with nullcontext() if integrado else st.expander("Simular rota · distância, prazo e custo", expanded=False):
+        if not integrado and not st.toggle("Simular rota", key="w_ativar_simulador"):
             st.caption("Compare o frete isolado com um encaixe. Ative para informar tempos e distâncias.")
             return
         form = st.session_state["form_data"]

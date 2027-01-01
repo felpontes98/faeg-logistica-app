@@ -43,13 +43,10 @@ def test_rotacao_preserva_dados_e_restaura_desktop():
     subprocess.run(["node", "tests/celular.cjs"], cwd=RAIZ, check=True, timeout=20)
 
 
-def test_instaladores_coexistem(tmp_path):
-    from android.build import preparar_teste
-    preparar_teste(tmp_path)
-    manifesto = ElementTree.parse(tmp_path / "AndroidManifest.xml").getroot()
-    assert manifesto.get("package") == "io.github.felpontes98.faeglogistica.teste"
+def test_pacote_unico_abre_o_seletor_privado():
+    manifesto = ElementTree.parse(ANDROID / "AndroidManifest.xml").getroot()
+    assert manifesto.get("package") == "io.github.felpontes98.faeglogistica"
     assert not manifesto.findall("uses-permission")
-    assert int(manifesto.get(A + "versionCode")) == 10308
-    tela = next((tmp_path / "src").rglob("MainActivity.java")).read_text(encoding="utf-8")
-    assert tela.count("https://") == 1 and "https://faegsolucoes.streamlit.app/?ambiente=teste" in tela
-    assert "FAEG Testes" in (tmp_path / "res/values/recursos.xml").read_text(encoding="utf-8")
+    tela = next((ANDROID / "src").rglob("MainActivity.java")).read_text(encoding="utf-8")
+    assert tela.count("https://") == 1 and "?ambiente=" not in tela
+    assert "FAEG-Testes" not in (ANDROID / "build.py").read_text(encoding="utf-8")

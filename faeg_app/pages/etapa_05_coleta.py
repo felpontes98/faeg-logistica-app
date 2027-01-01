@@ -2,6 +2,7 @@
 from html import escape
 
 import streamlit as st
+from faeg_app.observacoes import aviso
 from faeg_app.modelos_frete import conferir_acesso
 from faeg_app import formatacao as fmt
 
@@ -49,6 +50,7 @@ def render(ctx):
         args=("w_col_id", get_campo("_contexto_coleta"), locais_db),
     )
     col_obj = next((l for l in locais_db if l["id_local"] == col_sel), None)
+    aviso(col_obj, "Local de coleta")
 
     if col_obj:
         st.caption(coleta.relacao_local(get_campo("cli_id"), col_obj, cli_map_local))

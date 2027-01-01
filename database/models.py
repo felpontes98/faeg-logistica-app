@@ -27,6 +27,7 @@ def _agora_utc():
 
 class Motorista(Base):
     __tablename__ = "motoristas"
+    observacao_interna = Column(String(1000), nullable=True)
 
     id_motorista = Column(Integer, primary_key=True, autoincrement=True)
     nome_completo = Column(String(120), nullable=False)
@@ -43,6 +44,7 @@ class Motorista(Base):
 
 class Veiculo(Base):
     __tablename__ = "veiculos"
+    observacao_interna = Column(String(1000), nullable=True)
 
     id_veiculo = Column(Integer, primary_key=True, autoincrement=True)
     descricao_marca = Column(String(120), nullable=False)
@@ -61,6 +63,7 @@ class Veiculo(Base):
 
 class Cliente(Base):
     __tablename__ = "clientes"
+    observacao_interna = Column(String(1000), nullable=True)
 
     id_cliente = Column(Integer, primary_key=True, autoincrement=True)
     razao_social = Column(String(150), nullable=False)
@@ -82,6 +85,7 @@ class Cliente(Base):
 
 class Local(Base):
     __tablename__ = "locais"
+    observacao_interna = Column(String(1000), nullable=True)
 
     id_local = Column(Integer, primary_key=True, autoincrement=True)
     id_cliente = Column(Integer, ForeignKey("clientes.id_cliente"), nullable=True)
@@ -99,6 +103,7 @@ class Local(Base):
 
 class Fornecedor(Base):
     __tablename__ = "fornecedores"
+    observacao_interna = Column(String(1000), nullable=True)
 
     id_fornecedor = Column(Integer, primary_key=True, autoincrement=True)
     razao_social = Column(String(150))

@@ -51,6 +51,7 @@ exigir_esquema_compativel()
 verificar_pendencia(st, engine)
 aplicar_tema()
 ambientes.identificar()
+ambientes.controle_troca()
 
 from faeg_app.recuperacao_ui import processar_pedido, proteger_ficha
 from faeg_app.painel import exibir_inicio
@@ -96,7 +97,8 @@ if aba_ativa is None:
         exibir_inicio(ctx)
     controles_pendencia(st)
     st.stop()
-render_top_context(ctx)
+if aba_ativa != "10. Consultas Gerais":
+    render_top_context(ctx)
 
 # Roteamento das 11 etapas na ordem do processo operacional.
 RENDERERS = {

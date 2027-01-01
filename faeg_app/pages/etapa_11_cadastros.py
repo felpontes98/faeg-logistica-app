@@ -1,5 +1,6 @@
 """Etapa 11 — Cadastros gerais e parâmetros de veículos do Sistema Web FAEG."""
 from html import escape
+from faeg_app.observacoes import aviso
 
 import streamlit as st
 from faeg_app import formatacao as fmt
@@ -141,6 +142,11 @@ def render(ctx, *, consultar_cep=None):
                     format_func=lambda valor: valor or "Não informado", key=f"{prefixo_mot}_vinculo",
                 ) or None
 
+                m_obs = st.text_area(
+                    "Observações internas", key=f"{prefixo_mot}_observacao", max_chars=1000,
+                    value=(mot_edit_obj or {}).get("observacao_interna") or "",
+                    help="O aviso aparece ao selecionar o cadastro. Não entra na mensagem do motorista.",
+                ).strip() or None
                 btn_txt_mot = "Atualizar Motorista" if mot_edit_obj else "Cadastrar Motorista"
                 if st.form_submit_button(btn_txt_mot, width="stretch"):
                     if not m_nome.strip() or not m_cpf.strip() or not m_cnh.strip():
@@ -153,6 +159,7 @@ def render(ctx, *, consultar_cep=None):
                                     obj_m = ficha_atual(db, Motorista, edit_mot_id, mot_edit_obj)
                                     if obj_m is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_m.observacao_interna = m_obs
                                     obj_m.nome_completo = m_nome.strip()
                                     obj_m.cpf = fmt.para_gravar(m_cpf, obj_m.cpf, fmt.documento, "cpf")
                                     obj_m.telefone_contato = fmt.para_gravar(m_tel, obj_m.telefone_contato, fmt.telefone)
@@ -163,6 +170,7 @@ def render(ctx, *, consultar_cep=None):
                                 else:
                                     db.add(
                                         Motorista(
+                                            observacao_interna=m_obs,
                                             nome_completo=m_nome.strip(),
                                             cpf=fmt.documento(m_cpf.strip(), "cpf"),
                                             telefone_contato=fmt.telefone(m_tel.strip()),
@@ -324,6 +332,11 @@ def render(ctx, *, consultar_cep=None):
                     value=to_float(vei_edit_obj.get("capacidade_volume_m3"), 0.0) if vei_edit_obj else 0.0,
                 )
 
+                v_obs = st.text_area(
+                    "Observações internas", key=f"{prefixo_vei}_observacao", max_chars=1000,
+                    value=(vei_edit_obj or {}).get("observacao_interna") or "",
+                    help="O aviso aparece ao selecionar o cadastro. Não entra na mensagem do motorista.",
+                ).strip() or None
                 btn_txt_vei = "Atualizar Veículo" if vei_edit_obj else "Cadastrar Veículo"
                 if st.form_submit_button(btn_txt_vei, width="stretch"):
                     if not v_desc.strip() or not v_placa.strip():
@@ -336,6 +349,7 @@ def render(ctx, *, consultar_cep=None):
                                     obj_v = ficha_atual(db, Veiculo, edit_vei_id, vei_edit_obj)
                                     if obj_v is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_v.observacao_interna = v_obs
                                     obj_v.descricao_marca = v_desc.strip()
                                     obj_v.placa = fmt.para_gravar(v_placa, obj_v.placa, fmt.placa)
                                     obj_v.tipo_veiculo = v_tipo
@@ -346,6 +360,7 @@ def render(ctx, *, consultar_cep=None):
                                 else:
                                     db.add(
                                         Veiculo(
+                                            observacao_interna=v_obs,
                                             descricao_marca=v_desc.strip(),
                                             placa=fmt.placa(v_placa.strip()),
                                             tipo_veiculo=v_tipo,
@@ -513,6 +528,11 @@ def render(ctx, *, consultar_cep=None):
                 c_cep, c_end, c_cid, c_uf = campos_endereco(
                     "cliente", prefixo_cli, cli_edit_obj, consultar_cep)
 
+                c_obs = st.text_area(
+                    "Observações internas", key=f"{prefixo_cli}_observacao", max_chars=1000,
+                    value=(cli_edit_obj or {}).get("observacao_interna") or "",
+                    help="O aviso aparece ao selecionar o cadastro. Não entra na mensagem do motorista.",
+                ).strip() or None
                 btn_txt_cli = "Atualizar Cliente" if cli_edit_obj else "Cadastrar Cliente"
                 if st.button(btn_txt_cli, key=f"{prefixo_cli}_salvar", width="stretch"):
                     if not c_razao.strip() or not c_doc.strip():
@@ -527,6 +547,7 @@ def render(ctx, *, consultar_cep=None):
                                     obj_c = ficha_atual(db, Cliente, edit_cli_id, cli_edit_obj)
                                     if obj_c is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_c.observacao_interna = c_obs
                                     obj_c.razao_social = c_razao.strip()
                                     obj_c.nome_fantasia = c_fantasia.strip() if c_fantasia.strip() else None
                                     obj_c.cnpj_cpf = fmt.para_gravar(c_doc, obj_c.cnpj_cpf, fmt.documento)
@@ -542,6 +563,7 @@ def render(ctx, *, consultar_cep=None):
                                 else:
                                     db.add(
                                         Cliente(
+                                            observacao_interna=c_obs,
                                             razao_social=c_razao.strip(),
                                             nome_fantasia=c_fantasia.strip() if c_fantasia.strip() else None,
                                             cnpj_cpf=fmt.documento(c_doc.strip()),
@@ -670,6 +692,7 @@ def render(ctx, *, consultar_cep=None):
                 key=f"cad_loc_cli_{edit_loc_id or 'new'}",
             )
 
+            aviso(cli_map_cad.get(l_cli_id), "Cliente")
             ll1, ll2 = st.columns([3.5, 2.5])
             l_nome = ll1.text_input(
                 "Nome do Local / CD *",
@@ -728,6 +751,11 @@ def render(ctx, *, consultar_cep=None):
                 key=f"cad_loc_rest_man_{edit_loc_id or 'new'}",
             )
 
+            l_obs = st.text_area(
+                "Observações internas", key=f"cad_loc_obs_{edit_loc_id or 'new'}", max_chars=1000,
+                value=(loc_edit_obj or {}).get("observacao_interna") or "",
+                help="O aviso aparece ao selecionar o cadastro. Não entra na mensagem do motorista.",
+            ).strip() or None
             btn_txt_loc = "Atualizar Local" if loc_edit_obj else "Cadastrar Local"
             if st.button(btn_txt_loc, key="btn_salvar_local", width="stretch"):
                 if not l_nome.strip():
@@ -744,6 +772,7 @@ def render(ctx, *, consultar_cep=None):
                         if loc_edit_obj:
                             obj_l = ficha_atual(db, Local, edit_loc_id, loc_edit_obj)
                             if obj_l:
+                                obj_l.observacao_interna = l_obs
                                 obj_l.id_cliente = l_cli_id if l_cli_id != 0 else None
                                 obj_l.nome_local = l_nome.strip()
                                 obj_l.tipo_instalacao = l_tipo
@@ -756,6 +785,7 @@ def render(ctx, *, consultar_cep=None):
                         else:
                             db.add(
                                 Local(
+                                    observacao_interna=l_obs,
                                     id_cliente=l_cli_id if l_cli_id != 0 else None,
                                     nome_local=l_nome.strip(),
                                     tipo_instalacao=l_tipo,
@@ -916,6 +946,11 @@ def render(ctx, *, consultar_cep=None):
                     value=(forn_edit_obj.get("uf") or "") if forn_edit_obj else "",
                 )
 
+                f_obs = st.text_area(
+                    "Observações internas", key=f"{prefixo_forn}_observacao", max_chars=1000,
+                    value=(forn_edit_obj or {}).get("observacao_interna") or "",
+                    help="O aviso aparece ao selecionar o cadastro. Não entra na mensagem do motorista.",
+                ).strip() or None
                 btn_txt_forn = "Atualizar Fornecedor" if forn_edit_obj else "Cadastrar Fornecedor"
                 if st.form_submit_button(btn_txt_forn, width="stretch"):
                     if not f_fantasia.strip():
@@ -931,6 +966,7 @@ def render(ctx, *, consultar_cep=None):
                                     obj_f = ficha_atual(db, Fornecedor, edit_forn_id, forn_edit_obj)
                                     if obj_f is None:
                                         raise RevisarCadastro("Registro indisponível. Confira a lista antes de editar.")
+                                    obj_f.observacao_interna = f_obs
                                     obj_f.razao_social = f_razao.strip() if f_razao.strip() else None
                                     obj_f.nome_fantasia = f_fantasia.strip()
                                     obj_f.cnpj = fmt.para_gravar(f_cnpj, obj_f.cnpj, fmt.documento, "cnpj") or None
@@ -940,6 +976,7 @@ def render(ctx, *, consultar_cep=None):
                                 else:
                                     db.add(
                                         Fornecedor(
+                                            observacao_interna=f_obs,
                                             razao_social=f_razao.strip() if f_razao.strip() else None,
                                             nome_fantasia=f_fantasia.strip(),
                                             cnpj=fmt.documento(f_cnpj.strip(), "cnpj") or None,

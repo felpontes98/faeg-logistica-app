@@ -2,6 +2,12 @@
 
 Este arquivo registra as principais entregas funcionais e técnicas do Sistema Web FAEG. Alterações pontuais e seus responsáveis permanecem disponíveis no histórico de commits do Git.
 
+## v1.3.9 — Roteiro do motorista e avisos internos
+
+- Frete salvo ou ciclo por saída, Google Maps e prévia do WhatsApp com compartilhamento manual.
+- Um instalador Android para os dois ambientes. Troca confirmada com limpeza da ficha e nova validação de acesso.
+- V025 com cinco campos de observações opcionais e avisos ao selecionar os cadastros. O aplicativo verifica o esquema antes de operar.
+
 ## v1.3.8 — Planejamento, mapas e recuperação de gravações
 
 - Mapas de fretes e saídas nas etapas 2 e 10 com localização sob demanda, revisão de endereços, comparação de caminhos e estimativas por trecho.

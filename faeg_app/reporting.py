@@ -94,11 +94,11 @@ def gerar_excel_base_completa(todas_viagens, desp_detalhadas, motoristas, veicul
     )
 
     df_desp = pd.DataFrame(desp_detalhadas).drop(columns=["_id_viagem"], errors="ignore")
-    df_mot = pd.DataFrame(motoristas)
-    df_vei = pd.DataFrame(veiculos)
-    df_cli = pd.DataFrame(clientes)
-    df_loc = pd.DataFrame(locais)
-    df_forn = pd.DataFrame(fornecedores)
+    df_mot = pd.DataFrame(motoristas).drop(columns=["observacao_interna"], errors="ignore")
+    df_vei = pd.DataFrame(veiculos).drop(columns=["observacao_interna"], errors="ignore")
+    df_cli = pd.DataFrame(clientes).drop(columns=["observacao_interna"], errors="ignore")
+    df_loc = pd.DataFrame(locais).drop(columns=["observacao_interna"], errors="ignore")
+    df_forn = pd.DataFrame(fornecedores).drop(columns=["observacao_interna"], errors="ignore")
     veiculos_map = {v["id_veiculo"]: v["placa"] for v in veiculos}
     df_abast = pd.DataFrame([
         {

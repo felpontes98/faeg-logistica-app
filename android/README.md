@@ -19,6 +19,8 @@ Atualizações da ficha web chegam pelo mesmo endereço. Gere outro APK se mudar
 - Percorra as 11 etapas em ambiente de teste com dados fictícios. Confira o teclado, a rotação, a perda de conexão e a retomada de um rascunho.
 - Confira a abertura de PDF e Excel de teste e o retorno à ficha. Evite usar dados de produção para homologação.
 
-## Dois instaladores
+## Instalador único
 
-O pacote oficial mantém a identidade anterior e usa o novo subdomínio. Para criar o segundo instalador, execute `python android/build.py --teste`. O arquivo FAEG-Testes.apk tem pacote próprio com sufixo .teste, ícone amarelo e link com ambiente=teste. Os dois dependem do mesmo login privado. Se a autenticação voltar à página inicial, escolha o ambiente e confira a identificação antes de preencher.
+O pacote assinado 10308 abre https://faegsolucoes.streamlit.app/ no navegador Android. A versão do pacote é independente da versão da web. Se já usa este pacote, basta reabrir o aplicativo.
+
+Escolha Oficial ou Testes após entrar. Use **Trocar ambiente** no menu lateral para mudar sem sair da conta. Guarde o rascunho antes da troca e confira a faixa amarela de testes. O APK amarelo separado é legado e não é necessário.

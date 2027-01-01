@@ -1,5 +1,6 @@
 """Etapa 1 — Cadastro da frota e identificação da operação do Sistema Web FAEG."""
 import streamlit as st
+from faeg_app.observacoes import aviso
 from faeg_app import formatacao as fmt
 
 from faeg_app import coleta
@@ -87,8 +88,8 @@ def render(ctx):
                             "Podem ser operações ainda em andamento."
                         )
 
-                for aviso in analise.get("avisos", []):
-                    st.warning(aviso)
+                for alerta in analise.get("avisos", []):
+                    st.warning(alerta)
 
                 st.button(
                     "Confirmar Importação no Banco (temporariamente indisponível)",
@@ -158,6 +159,7 @@ def render(ctx):
             args=("w_mot_id", "mot_id"),
         )
     mot_obj = next((m for m in motoristas_db if m["id_motorista"] == mot_sel), None)
+    aviso(mot_obj, "Motorista")
     with m2:
         st.text_input(
             "CNH (AUTOMÁTICO)",
@@ -197,6 +199,7 @@ def render(ctx):
             args=("w_vei_id", "vei_id"),
         )
     vei_obj = next((v for v in veiculos_db if v["id_veiculo"] == vei_sel), None)
+    aviso(vei_obj, "Veículo")
     with v2:
         st.text_input(
             "PLACA (AUTOMÁTICO)",
