@@ -35,3 +35,17 @@ stateDiagram-v2
 ```
 
 O estado operacional e o acompanhamento financeiro são independentes: uma entrega pode estar concluída com recebimentos ainda pendentes. Os diagramas representam transições de negócio e não uma máquina de estados integralmente automatizada.
+
+## 3. Resultado de uma tentativa de gravação
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pendente
+    Pendente --> Confirmada : Transação confirmada
+    Pendente --> Desfeita : Transação revertida
+    Pendente --> Pendente : Resultado em conferência
+    Confirmada --> [*]
+    Desfeita --> [*]
+```
+
+O protocolo registra uma tentativa do titular em um ambiente. O cancelamento posterior de um frete não altera o resultado original da tentativa. Sem confirmação, consulte o histórico antes de repetir.

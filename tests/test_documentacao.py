@@ -17,11 +17,11 @@ VALID_START = {"flowchart", "erDiagram", "classDiagram", "sequenceDiagram", "sta
 
 
 def _docs():
-    """Documentos da raiz e de docs/, nunca a .venv/ ou dependencias."""
+    """Documentação do projeto, sem percorrer dependências ou ambientes virtuais."""
     raiz = ROOT.glob("*.md")
     pasta_docs = (ROOT / "docs").rglob("*.md")
     github = (ROOT / ".github").rglob("*.md")
-    return sorted({*raiz, *pasta_docs, *github})
+    return sorted({*raiz, *pasta_docs, *github, ROOT / "android/README.md"})
 
 
 def test_links_markdown_locais_existentes():
@@ -53,7 +53,7 @@ def test_mermaid_blocos_identificados_e_formato_conservador():
     assert count >= 10, f"Coleção de diagramas incompleta: {count}"
 
 
-def test_der_cobre_todas_as_tabelas_orm():
+def _tabelas_orm():
     tree = ast.parse((ROOT / "database/models.py").read_text(encoding="utf-8"))
     tabelas = set()
     for clazz in tree.body:
@@ -62,7 +62,11 @@ def test_der_cobre_todas_as_tabelas_orm():
                 if isinstance(node, ast.Assign):
                     if any(isinstance(t, ast.Name) and t.id == "__tablename__" for t in node.targets):
                         tabelas.add(ast.literal_eval(node.value).upper())
+    return tabelas
 
+
+def test_der_cobre_todas_as_tabelas_orm():
+    tabelas = _tabelas_orm()
     er = (ROOT / "docs/diagramas/entidade_relacionamento.md").read_text(encoding="utf-8")
     blocos = [m for m in MERMAID.findall(er) if m.lstrip().startswith("erDiagram")]
     cobertura = set()
@@ -84,14 +88,50 @@ def test_estrutura_modular_e_pontos_de_entrada_documentados():
 
 
 def test_documentacao_descreve_fluxo_atual_e_modelo_de_dados():
-    """O índice e os guias acompanham a estrutura vigente do MVP."""
-    indice = (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    """A contagem publicada deve acompanhar as tabelas mapeadas."""
     guia = (ROOT / "docs/guia_preenchimento_operacional.md").read_text(encoding="utf-8")
     requisitos = (ROOT / "docs/requisitos.md").read_text(encoding="utf-8")
     assert "RF-54" in requisitos and "Edicoes_Despesas" in guia
-    assert "20 tabelas ORM" in indice
+    tabelas = _tabelas_orm()
+    for nome in ("README.md", "docs/README.md", "docs/diagramas/README.md"):
+        texto = (ROOT / nome).read_text(encoding="utf-8")
+        assert f"{len(tabelas)} tabelas ORM" in texto, nome
+    banco = (ROOT / "docs/arquitetura_banco.md").read_text(encoding="utf-8")
+    inventario = re.findall(r"^\| `([a-z_]+)` \|", banco, re.MULTILINE)
+    assert len(inventario) == len(tabelas)
+    assert {nome.upper() for nome in inventario} == tabelas
     assert "Etapa 2" in guia and "Etapa 8" in guia
     assert "RF-51" in requisitos and "rascunhos" in requisitos.lower()
+
+
+def test_documentacao_da_versao_e_dos_requisitos():
+    from faeg_app.versao import identificacao
+
+    versao = identificacao().split(" · ")[1]
+    historico = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    versoes = re.findall(r"^## (v\d+\.\d+\.\d+) ", historico, re.M)
+    assert versoes and versoes[0] == versao
+    assert len(set(versoes)) == len(versoes)
+    assert versao in (ROOT / "README.md").read_text(encoding="utf-8")
+    requisitos = (ROOT / "docs/requisitos.md").read_text(encoding="utf-8")
+    ids = re.findall(r"^\| (RF-\d+) \|", requisitos, re.M)
+    assert ids == [f"RF-{n:02}" for n in range(1, len(ids) + 1)]
+    matriz = (ROOT / "docs/rastreabilidade.md").read_text(encoding="utf-8")
+    plano = (ROOT / "docs/plano_testes.md").read_text(encoding="utf-8")
+    for doc in (matriz, plano):
+        cobertos = set()
+        for linha in doc.splitlines():
+            if not linha.startswith("| "):
+                continue
+            for inicio, fim in re.findall(r"RF-(\d+)(?:[–-](?:RF-)?(\d+))?", linha):
+                cobertos.update(range(int(inicio), int(fim or inicio) + 1))
+        assert set(range(1, len(ids) + 1)) <= cobertos
+    for linha in matriz.splitlines():
+        if linha.startswith("| RF-") and "TI-" in linha:
+            for teste in re.findall(r"TI-\d+", linha):
+                assert f"| {teste} |" in plano
+    for nome in re.findall(r"`(test_[a-z0-9_]+\.py)`", matriz):
+        assert (ROOT / "tests" / nome).is_file()
 
 
 def test_diagramas_sequencia_com_blocos_balanceados_e_mensagens_validas():

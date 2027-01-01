@@ -37,7 +37,14 @@ classDiagram
       +decimal valor_adiantamento
       +decimal valor_saldo
     }
+    class RecebimentoConjunto {
+      +int id_conjunto
+      +int id_cliente
+      +date data_recebimento
+      +string referencia
+    }
     class RecebimentoFrete {
+      +int id_conjunto
       +int id_recebimento
       +int id_viagem
       +decimal valor_recebido
@@ -74,6 +81,8 @@ classDiagram
     CicloOperacional "1" --> "0..*" Viagem : agrupa
     Viagem "1" --> "0..1" FreteFinanceiro : possui
     Viagem "1" --> "0..*" RecebimentoFrete : recebe
+    Cliente "1" --> "0..*" RecebimentoConjunto : paga
+    RecebimentoConjunto "0..1" --> "1..*" RecebimentoFrete : distribui
     CicloOperacional "1" --> "0..*" SaidaOperacional : executa
     SaidaOperacional "0..1" --> "0..*" Viagem : coleta
     SaidaOperacional "1" *-- "0..*" TrechoOperacional : detalha

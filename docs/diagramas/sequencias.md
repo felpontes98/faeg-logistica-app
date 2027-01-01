@@ -1,6 +1,6 @@
 # Diagramas de sequência UML
 
-Os fluxos representam a criação do frete, o registro das saídas e a persistência das despesas. As validações e transações estão agrupadas por responsabilidade.
+Os fluxos resumem os principais comandos e consultas. As validações e transações estão agrupadas por responsabilidade.
 
 ## 1. Cadastro do frete e vínculo à saída
 
@@ -113,4 +113,28 @@ sequenceDiagram
     else Dados divergentes
         Banco-->>Tela: Informar divergência
     end
+```
+
+## 5. Relatório e exportação da seleção
+
+```mermaid
+sequenceDiagram
+    actor Operador
+    participant UI as Relatórios
+    participant Dados as Consultas da sessão
+    participant Arquivo as Exportador
+    Operador->>UI: Escolhe a aba e os filtros
+    UI->>Dados: Consulta os dados da aba no ambiente ativo
+    Dados-->>UI: Registros para o recorte
+    UI-->>Operador: Indicadores e opções de exportação
+    alt Arquivo da seleção
+        Operador->>UI: Solicita PDF ou Excel disponível
+        UI->>Arquivo: Envia a seleção atual
+    else Base completa
+        Operador->>UI: Prepara base completa
+        UI->>Dados: Consulta dados sem filtros da tela
+        Dados-->>UI: Conjunto da base ativa
+        UI->>Arquivo: Solicita planilha completa
+    end
+    Arquivo-->>Operador: Download pelo navegador
 ```

@@ -29,6 +29,7 @@ O cadastro compreende identificação da frota, dados do frete e documentos, cli
 - Recebimentos **efetivos** são registrados em `recebimentos_frete`, com data e valor. Cancelamentos exigem motivo e não excluem o histórico.
 - Saldo a receber é apurado a partir do valor negociado menos os recebimentos confirmados. Excedentes são identificados separadamente; não há compensação automática entre fretes.
 - Financeiro legado ambíguo não é replicado para vários fretes como se fosse receita individual.
+- Um recebimento conjunto pertence a um contratante. Distribua o valor entre os fretes desse contratante e confira a soma antes de confirmar. O caixa registra uma entrada e a composição detalha o valor atribuído a cada frete. O comprovante opcional acompanha o conjunto. A correção por cancelamento do grupo preserva o histórico.
 
 ## RN-04 — Saídas e quilometragem planejada
 
@@ -69,7 +70,9 @@ Os indicadores de margem dependem de receita positiva e dados financeiros sufici
 
 ## RN-09 — Relatórios e exportações
 
-A Etapa 9 apresenta indicadores e exportações financeiras e operacionais. A Etapa 10 permite consultar os registros e exportar a base completa independentemente de filtros aplicados na lista da tela. Recebimentos cancelados e despesas canceladas permanecem identificáveis no histórico, mas fora dos resultados ativos.
+A etapa 9 carrega a aba escolhida e mantém filtros independentes para painel, agenda e caixa. A seleção do painel considera o intervalo inclusivo da data de referência do frete. A agenda usa vencimentos. O caixa separa os movimentos pelas datas de recebimento e de cancelamento. Cancelamentos ficam no histórico e são excluídos dos valores ativos.
+
+Na etapa 10, a página limita apenas as linhas visíveis e a escolha da viagem. O Excel e os totais abrangem a seleção filtrada inteira. A exportação da base completa é uma ação separada na etapa 9 e considera o ambiente ativo sem filtros. Os arquivos gerados no ambiente de testes recebem o prefixo `TESTE_`.
 
 Os campos de texto da exportação Excel preservam a descrição digitada, inclusive quando começa por `=`.
 
@@ -84,3 +87,13 @@ A situação de execução da viagem e a situação financeira do frete são ind
 Os [requisitos](requisitos.md) especificam as funcionalidades e o [plano de testes](plano_testes.md) reúne os cenários de verificação do sistema.
 
 Nos relatórios filtrados, o KM físico abrange as operações representadas pelos fretes selecionados. Contamos cada operação uma vez. Um frete em ciclo não recebe parcela da distância compartilhada.
+
+## RN-12 — Ambiente e recuperação
+
+Oficial e Testes têm bases independentes. Uma troca confirmada limpa a ficha da sessão. Um rascunho intencional, uma cópia automática de trabalho e um protocolo de gravação são registros distintos. Após interrupção, consulte o protocolo na mesma conta e base antes de repetir uma ação. Uma operação em conferência continua pendente.
+
+## RN-13 — Roteiro e alertas
+
+O operador escolhe a execução da coleta por frete. Uma troca de motorista ou endereço preserva essa escolha. Contratante, local de coleta e destino são independentes. A confirmação do local sugerido precede o preenchimento da origem. A atualização automática preserva as edições manuais.
+
+A estimativa de trajeto e custo não lança despesas. O roteiro de fretes salvos separa saídas, mantém a precedência entre coleta e entrega e permite revisar a sequência antes do compartilhamento. Ajustes da tela não alteram o frete. As observações de cadastro servem à equipe e ficam fora da mensagem ao motorista.

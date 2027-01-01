@@ -4,6 +4,12 @@ O APK instala um ícone para abrir o [sistema restrito da FAEG](https://faegsolu
 
 A versão web, no diretório principal, atende às 11 etapas no computador e no celular. O APK não mantém outra base nem armazena senhas. O navegador cuida da sessão e dos arquivos baixados. Ao sair em aparelho compartilhado, encerre a sessão e remova os arquivos locais. Uma ficha em edição pode ser perdida ao fechar o navegador.
 
+## Versão instalada e versão em uso
+
+O instalador único **v1.3.8 (10308)** abre a mesma entrada para Oficial e Testes. O ícone instalado mostra o F laranja sobre azul-marinho. O gerenciador de arquivos pode usar um ícone genérico para o APK. A versão da ficha aparece na barra lateral e acompanha as publicações da web. Para esta entrega, confira **v1.3.12 · 548c7681f3ac**. Quem já usa o instalador 10308 pode reabrir o aplicativo sem reinstalar.
+
+A distribuição do APK assinado é interna. Os arquivos de código-fonte oferecidos nas releases do GitHub servem para desenvolvimento.
+
 ## Compilação assinada
 
 1. Utilize Python 3.11, JDK 17, Android SDK Platform 36 e Build Tools 36.0.0 com a [licença do SDK](https://developer.android.com/studio/terms) aceita. Defina `JAVA_HOME` e `ANDROID_HOME`. Para instalações alternativas, informe as pastas das ferramentas e da plataforma em `FAEG_ANDROID_TOOLS` e `FAEG_ANDROID_PLATFORM`.
@@ -18,6 +24,12 @@ Atualizações da ficha web chegam pelo mesmo endereço. Gere outro APK se mudar
 - Confira a entrada com conta autorizada, o retorno do login e a identificação da versão web na barra lateral.
 - Percorra as 11 etapas em ambiente de teste com dados fictícios. Confira o teclado, a rotação, a perda de conexão e a retomada de um rascunho.
 - Confira a abertura de PDF e Excel de teste e o retorno à ficha. Evite usar dados de produção para homologação.
+
+### Conferência de Consultas e Relatórios
+
+1. Entre em **Ambiente de testes** e confirme a faixa amarela e a versão no menu.
+2. Na etapa 9, abra **Viagem ativa**. Alterne pelo rodapé entre a etapa 10 e a 9 três vezes. Conte o tempo até aparecer **Usar como modelo** em uma consulta com fretes e **Exportação separada · base completa** em Relatórios.
+3. No **Painel Geral**, filtre por **Ciclo**, abra **Caixa** e volte. Confira o filtro, restaure **Todos** e registre a versão, a rede, os tempos e eventuais travamentos. Preserve a separação entre medições em aparelho e simulações no navegador.
 
 ## Instalador único
 

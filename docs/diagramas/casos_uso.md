@@ -6,8 +6,11 @@ Notação: fluxograma funcional equivalente a casos de uso, elaborado em Mermaid
 flowchart LR
     OP["Operador FAEG"]
     GP["Gestor operacional"]
-    DV["Desenvolvedor"]
-    subgraph SYS["Sistema Web FAEG - MVP"]
+    ID["Google"]
+    subgraph SYS["Sistema Web FAEG"]
+        C0(["Entrar e escolher o ambiente"])
+        C10(["Revisar roteiro e preparar mensagem"])
+        C11(["Recuperar ficha e conferir gravações"])
         C1(["Manter cadastros"])
         C2(["Cadastrar e consultar fretes"])
         C3(["Organizar ciclos operacionais"])
@@ -27,7 +30,12 @@ flowchart LR
     OP --> C7
     GP --> C8
     GP --> C9
-    DV -.-> C9
+    OP --> C0
+    C0 --> ID
+    OP --> C10
+    OP --> C11
+    OP --> C8
+    OP --> C9
 ```
 
-A manutenção dos módulos e dos testes integra o processo de desenvolvimento. Autenticação individual, emissão fiscal automática e importação persistente de planilhas compõem o planejamento evolutivo.
+Operador e gestor representam atividades, sem permissões distintas por função. A instalação privada exige acesso ao Streamlit e conta Google autorizada. A emissão fiscal automática e a importação persistente de planilhas permanecem fora do fluxo operacional.

@@ -17,6 +17,14 @@
 | **Consumo estimado** | Simulação de Diesel a partir de KM real, km/L e preço de referência; não representa compra nem estoque apurado. |
 | **Receita negociada** | Valor comercial fechado; independente de haver pagamento. |
 | **Recebimento confirmado** | Entrada efetivamente informada, registrada por frete. |
+| **Recebimento conjunto** | Pagamento único de um contratante com distribuição de valores entre fretes. |
+| **Agenda de recebimentos** | Pendências por vencimento e contratante, após descontar recebimentos ativos. |
+| **Caixa** | Movimentos por data de recebimento ou cancelamento. |
+| **Cópia de trabalho** | Preenchimento recuperável por conta e ambiente, distinto do rascunho manual. |
+| **Protocolo** | Referência para conferir o resultado de uma tentativa de gravação. |
+| **Roteiro do motorista** | Sequência de paradas de um frete salvo ou grupo de uma saída, com links de navegação. |
+| **Excel da seleção** | Todos os itens que passam pelos filtros da tela, inclusive os de outras páginas. |
+| **Base completa** | Exportação sem filtros da etapa 9, limitada ao ambiente ativo. |
 | **DRE gerencial parcial** | Receitas menos os custos considerados na aplicação; não equivale ao lucro líquido contábil. |
 | **ORM** | Mapeamento objeto-relacional SQLAlchemy que associa classes Python às tabelas. |
 | **CI** | Integração contínua: verificações automáticas disparadas por push/pull request. |

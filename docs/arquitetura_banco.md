@@ -1,6 +1,6 @@
 # Arquitetura do banco de dados
 
-A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas em `database/connection.py`. A estrutura das entidades e a rotina de sincronização estão em [`database/models.py`](../database/models.py). O modelo contém **23 tabelas**.
+O modelo em [`database/models.py`](../database/models.py) contém **23 tabelas**. A aplicação utiliza PostgreSQL e SQLAlchemy. `database/connection.py` configura a conexão principal e `faeg_app/ambientes.py` seleciona a conexão da sessão. Oficial e Testes mantêm dados separados.
 
 ## Inventário das tabelas
 
@@ -25,6 +25,7 @@ A persistência utiliza PostgreSQL (Neon), SQLAlchemy ORM e sessões definidas e
 | `saidas_operacionais` | `id_saida` | Saídas físicas de um ciclo (inclusive individual), com veículo, motorista opcional, datas, três componentes de KM planejado, odômetros e total calculado |
 | `copias_preenchimento` | `codigo` | Cópia individual da ficha, com revisão, titular pseudonimizado e horário UTC. Fica fora dos relatórios |
 | `recebimentos_conjuntos` | `id_conjunto` | Recebimento do contratante associado às parcelas por frete |
+| `registros_gravacao` | `codigo` | Protocolo por titular e destino, com operação, referência, instante e situação |
 | `rascunhos_viagens` | `id_rascunho` | Formulário parcialmente preenchido, incluindo saídas e despesas provisórias, sem afetar a DRE antes do salvamento definitivo |
 | `trechos_operacionais` | `id_trecho` | Trechos físicos pertencentes a uma saída; usados como KM planejado quando cadastrados |
 | `parametros_consumo_veiculo` | `id_veiculo` (também FK) | km/L e preço/litro referenciais por veículo para estimativa de consumo |
@@ -52,15 +53,25 @@ A receita do ciclo é a soma das negociações individuais dos fretes vinculados
 
 ## Criação e evolução do esquema
 
-A abertura confere as 23 tabelas e as colunas mapeadas. As [migrações manuais V018 e V019](V018_plano.md) incluem a janela de entrega e a execução da coleta em `viagens`. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura.
+A abertura confere as 23 tabelas e suas colunas. A rotina legada `sincronizar_colunas_banco()` fica fora da abertura. As migrações são manuais e seguem o [guia de execução](guia_execucao.md).
 
-O comando `python -m database.diagnostico_ciclos` executa o diagnóstico de ciclos com a conexão definida em `DATABASE_URL`. A importação de planilha disponibiliza prévia e conferência; a gravação automática não integra o fluxo regular do MVP.
+| Migração | Alteração |
+| --- | --- |
+| [V018 e V019](V018_plano.md) | Janela de entrega e execução da coleta em `viagens` |
+| [V020](V020_controles_financeiros.sql) | Controles financeiros |
+| [V021](V021_recebimento_conjunto.sql) | Recebimentos conjuntos e vínculo com as parcelas dos fretes |
+| [V022](V022_conferencia_operacional.sql) | Data de operação, justificativa de semelhança, referência cadastral e referência de comprovante em três tipos de despesa |
+| [V023](V023_copias_preenchimento.sql) | Cópias de trabalho por titular |
+| [V024](V024_registros_gravacao.sql) | Protocolo e situação da gravação |
+| [V025](V025_observacoes.sql) | Observações em motoristas, veículos, clientes, locais e fornecedores |
+
+O comando `python -m database.diagnostico_ciclos` executa o diagnóstico de ciclos com a conexão definida em `DATABASE_URL`. A importação de planilha disponibiliza prévia e conferência. A gravação automática de dados importados permanece desabilitada.
 
 Os cenários de integridade, conciliação financeira e regressão estão organizados no [plano de testes](plano_testes.md). As regras detalhadas estão em [regras de negócio](regras_negocio.md), e o procedimento de publicação em [guia de execução](guia_execucao.md).
 
 Registramos o cancelamento das despesas diretas em viagens_despesas com os campos cancelado, data_cancelamento e motivo_cancelamento. Os totais consideram apenas despesas ativas. O abastecimento associado conserva o mesmo motivo e data.
 
-## Resultado de gravações da v1.3.8
+## Resultado das gravações
 
 A [V024](V024_registros_gravacao.sql) acrescenta `registros_gravacao` para as operações manuais autenticadas. O registro contém protocolo, resumos do titular e do destino, tipo, ID interno quando aplicável, instante UTC, identificador da transação e situação. Não replica formulários, anexos, valores, credenciais ou comandos. A consulta restringe a conta e a conexão. Uma cópia do banco em outro ambiente não autoriza concluir uma pendência.
 

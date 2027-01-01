@@ -34,23 +34,28 @@ erDiagram
     CICLOS_DESPESAS |o--o| ABASTECIMENTOS : origem_opcional
     VEICULOS_DESPESAS |o--o| ABASTECIMENTOS : origem_opcional
     CLIENTES {
+        varchar observacao_interna
         int id_cliente PK
         string razao_social
         string cnpj_cpf UK
     }
     MOTORISTAS {
+        varchar observacao_interna
         int id_motorista PK
         string nome_completo
     }
     VEICULOS {
+        varchar observacao_interna
         int id_veiculo PK
         string placa UK
     }
     LOCAIS {
+        varchar observacao_interna
         int id_local PK
         int id_cliente FK
     }
     FORNECEDORES {
+        varchar observacao_interna
         int id_fornecedor PK
         string nome_fantasia
     }

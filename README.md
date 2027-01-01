@@ -2,13 +2,19 @@
 
 Sistema web de gestão logística da FAEG para planejar viagens, acompanhar fretes e controlar custos e recebimentos. O projeto é independente e evolui de acordo com as necessidades operacionais e financeiras da FAEG.
 
-[**Acessar o sistema**](https://faegsolucoes.streamlit.app/) · [Guia de preenchimento](docs/guia_preenchimento_operacional.md) · [Histórico de alterações](CHANGELOG.md)
+[**Acessar o sistema**](https://faegsolucoes.streamlit.app/) · [Versão v1.3.12](https://github.com/felpontes98/faeg-logistica-app/releases/tag/v1.3.12) · [Guia de preenchimento](docs/guia_preenchimento_operacional.md) · [Histórico de alterações](CHANGELOG.md)
 
 O acesso ao aplicativo é restrito a pessoas autorizadas. Após o controle do Streamlit, use **Entrar com o Google** com a conta liberada pela FAEG. No menu **Etapas**, confira a conta conectada e salve a ficha antes de sair. Use dados fictícios nos testes e mantenha as credenciais fora do repositório.
 
-## Roteiro e ambientes na v1.3.10
+## Acesso e ambientes
+
+Na **v1.3.12**, confira no menu a base ativa e a identificação `F03 · v1.3.12 · 548c7681f3ac`. O seletor abaixo da base alterna entre o tema do sistema, claro e escuro. A estampa da FAEG acompanha o fundo da tela.
 
 O site e o [APK único](android/README.md) usam a mesma entrada. Selecione Oficial ou Testes. Para mudar, guarde o preenchimento na base atual e abra **Trocar ambiente**. Ao confirmar o descarte de campos não salvos, o sistema limpa a ficha e revalida o destino. A identificação amarela indica Testes. O login continua válido até a sessão expirar.
+
+## Planejamento e roteiro do motorista
+
+Na etapa 2, abra **Roteiro e custos** e ative **Habilitar roteiro** para comparar trajetos ou simular custos e prazos. Se o frete já estiver salvo, **Ver roteiro do motorista** leva à etapa 10.
 
 Em **10. Consultas Gerais**, habilite **Roteiro do motorista** ou use o atalho na ficha salva da etapa 2. O sistema seleciona a saída do frete de referência. Para ver outra, use **Saída do ciclo**. Ao abrir o roteiro ou trocar a seleção, os endereços, coordenadas e o perfil são usados pelo Geoapify para exibir um mapa estimado. Confira o perfil inicial de caminhão leve em **Ajustar roteiro**. Para endereços digitados manualmente, use **Ver mapa**. Os mapas recentes ficam temporariamente na sessão, separados por ambiente. Revise paradas, partida, retornos, acessos e restrições do veículo. O Google Maps recebe endereços ao abrir os links e pode sugerir outro caminho. O mapa interno usa o Geoapify sob demanda. Trechos longos são encadeados. Confira a prévia antes de abrir o WhatsApp, escolher a conversa e enviar. Se o link for longo, copie o texto inteiro.
 
@@ -22,11 +28,11 @@ Abra o mesmo endereço no navegador ou use o [aplicativo Android](android/README
 
 O uso exige internet. Antes de alternar entre aparelhos, salve o que precisa retomar. Após uma queda de conexão, confira se o registro já foi gravado antes de repetir a ação.
 
-## Datas e gravações em revisão
+## Datas e confirmação de gravações
 
-A revisão isolada exige um usuário de aplicação com permissões restritas para a V024. Confira o [guia de execução](docs/guia_execucao.md) antes da homologação. O painel separa o horário da leitura dos fretes do horário da consulta de protocolos. O bloco de cópia contém só os dez caracteres do protocolo.
+O sistema confere as permissões do usuário de banco para consultar e registrar protocolos. O [guia de execução](docs/guia_execucao.md) descreve as validações de acesso e esquema. No painel, confira separadamente o horário da leitura de fretes e o da consulta de protocolos.
 
-A v1.3.10 inclui mapas de trajetos nas etapas 2 e 10, com endereços revisados, caminhos alternativos, duração e distância por trecho. A consulta ao Geoapify depende de uma ação do operador e de configuração privada no servidor. Fichas, saídas, recebimentos, despesas, cancelamentos e relatórios usam o dia de Brasília (UTC−3). A data escolhida manualmente é preservada. Os instantes técnicos continuam registrados em UTC.
+As datas operacionais e os relatórios usam o horário de Brasília. O sistema preserva as datas escolhidas manualmente.
 
 Se a conexão cair ao salvar, consulte o resultado na própria aba ou abra **Painel inicial → Minhas gravações** com a mesma conta. Confira a operação, o protocolo e o horário de Brasília. Use **Atualizar painel** para consultar de novo. A lista mostra as dez últimas operações manuais e as pendências da conta neste ambiente. Para localizar uma anterior, informe os dez caracteres em **Consultar protocolo**.
 
@@ -40,7 +46,7 @@ A falta de um protocolo não prova que uma operação falhou. Não há reenvio a
 
 O painel inicial mostra coletas e entregas de hoje e pendências de datas anteriores, viagens em transporte e valores em aberto. Use **Atualizar painel** para consultar alterações feitas por outro operador. As 11 etapas continuam no menu lateral.
 
-A opção **Recuperação automática** começa ligada em cada sessão liberada. A candidata usa [liberação manual](docs/guia_execucao.md#liberação-manual-da-faeg) para o novo banco oficial. Abertura e gravações dependem da conferência do destino, sem horário automático. A recuperação guarda as alterações da ficha de viagem recebidas pelo servidor, inclusive saídas e despesas provisórias já adicionadas. Aguarde a confirmação na lateral antes de fechar a aba. Texto ainda em digitação, cadastros, anexos e operações de recebimento ficam de fora. Desligar a opção pausa novas cópias.
+A opção **Recuperação automática** começa ligada em cada sessão liberada. A recuperação guarda as alterações da ficha de viagem recebidas pelo servidor, inclusive saídas e despesas provisórias já adicionadas. Aguarde a confirmação na lateral antes de fechar a aba. Texto ainda em digitação, cadastros, anexos e operações de recebimento ficam de fora. Desligar a opção pausa novas cópias.
 
 Em uma viagem nova, os números da viagem e do frete são provisórios até o primeiro salvamento. Use os identificadores confirmados na consulta da viagem salva.
 
@@ -56,6 +62,8 @@ Ao voltar com a mesma conta, confira a prévia e escolha **Retomar e revisar**. 
 
 ## Como consultar e exportar
 
+- Em **9. Relatórios / Exportar**, o sistema carrega a aba escolhida. Ao voltar ao painel, à agenda ou ao caixa, os filtros anteriores continuam disponíveis.
+- Em **10. Consultas Gerais**, a tabela exibe até 50 fretes por página. Para ordenar a seleção inteira, escolha **Todos os … fretes** em **Página**. Os totais e o Excel incluem todas as páginas filtradas.
 - Na etapa 9, abra **Agenda de recebimentos**. Selecione o contratante, a situação e o período de vencimento. A agenda desconta os pagamentos ativos das previsões da etapa 4 e mostra apenas saldos em aberto. Use **Atualizar dados** para trazer novos lançamentos.
 - Uma parcela sem data ou sem previsão aparece em **Sem data**. Se faltar a identificação da parcela paga entre vencimentos diferentes, ou a previsão divergir do contrato, confira o saldo em **Conferir parcela**. O sistema não atribui atraso nesses casos. Use o período **Sem data** com a situação **Todas** para reunir os dois grupos.
 - No **Painel Geral** e na etapa 10, escolha a data de operação, coleta ou entrega. Os dois limites do intervalo são incluídos. O resultado considera todas as movimentações dos fretes selecionados, mesmo quando o pagamento ocorreu em outra data. Fretes sem a data escolhida aparecem em **Todo o período** e **Sem data**.
@@ -113,7 +121,7 @@ python -m pip install -r requirements.txt
 cp -n .env.example .env
 ```
 
-Configure `DATABASE_URL` no arquivo local `.env` com a conexão de desenvolvimento. Em seguida, inicie o aplicativo.
+Configure `DATABASE_URL` no arquivo local `.env` com a conexão de desenvolvimento. Prepare o [login Google local](docs/acesso_google.md) e confirme a estrutura do banco seguindo o [guia de execução](docs/guia_execucao.md). Em seguida, inicie o aplicativo.
 
 ```shell
 python -m streamlit run app.py
@@ -144,6 +152,9 @@ O sistema nasceu da planilha de controle de viagens da FAEG. O MVP foi desenvolv
 
 | Versão | Data do código | Marco |
 | --- | --- | --- |
+| [`v1.3.12`](https://github.com/felpontes98/faeg-logistica-app/releases/tag/v1.3.12) | 01/01/2027 | Série 1.3 consolidada com acesso Google, ambientes separados, recuperação, roteiro, temas e relatórios sob demanda |
+| [`v1.2.0`](https://github.com/felpontes98/faeg-logistica-app/releases/tag/v1.2.0) | 29/12/2026 | Interface móvel e aplicativo Android |
+| [`v1.1.0`](https://github.com/felpontes98/faeg-logistica-app/releases/tag/v1.1.0) | 29/12/2026 | Formatação automática de cadastros e fretes |
 | [`v1.0.0`](https://github.com/felpontes98/faeg-logistica-app/tree/v1.0.0) | 29/12/2026 | Primeira versão independente da FAEG, com melhorias no preenchimento, nas validações, nos relatórios e na interface |
 | [`mvp-umc-2026`](https://github.com/felpontes98/faeg-logistica-app/tree/mvp-umc-2026) | 26/11/2026 | Última revisão do MVP registrada em novembro |
 
